@@ -4,7 +4,7 @@
 //   • Required (SPEC §3a) — assigned to one kid, has a due date, no race/timer;
 //     kid marks done → parent confirms. Can gate the week's pay.
 import type { RealtimeChannel } from '@supabase/supabase-js';
-import type { ChorePreset } from '~/components/ChorePicker.vue';
+import type { ChorePreset } from '~/utils/chorePresets';
 
 const { authFetch } = useApi();
 const supabase = useSupabaseClient();
@@ -45,7 +45,8 @@ interface Kid {
     birthdate: string | null;
 }
 
-// A preset ticked in the multi-select picker, with its own editable icon + XP.
+// A preset ticked in the multi-select picker, with its own editable icon + XP
+// (XP is ignored on the Required tab).
 interface PickedChore {
     title: string; // plain, canonical name
     questTitle: string; // gamified name kids see (also the picker's key)
@@ -56,36 +57,6 @@ interface PickedChore {
 
 // SPEC §3b: the risky-chore warning only fires for kids under this age.
 const RISKY_AGE = 12;
-
-// Required-chore presets: tapping one fills the name, fun name and icon. No XP —
-// required chores are unpaid. One at a time, since each is assigned to one kid.
-interface RequiredPreset {
-    plain: string;
-    quest: string;
-    emoji: string;
-}
-const REQUIRED_PRESETS: RequiredPreset[] = [
-    {
-        plain: 'Put dirty clothes in the hamper',
-        quest: 'Seal the cursed socks in the vault',
-        emoji: '🧺',
-    },
-    {
-        plain: 'Tidy your bedroom',
-        quest: "Tidy the hero's hideout",
-        emoji: '🏰',
-    },
-    {
-        plain: 'Do your homework',
-        quest: "Complete the scholar's trial",
-        emoji: '📚',
-    },
-    {
-        plain: 'Practice your instrument',
-        quest: 'Train your bardic powers',
-        emoji: '🎻',
-    },
-];
 
 const templates = ref<Chore[]>([]);
 const pool = ref<Instance[]>([]);
@@ -112,21 +83,17 @@ const title = ref(''); // plain, canonical name (lists + search)
 const questTitle = ref(''); // §4 gamified name kids see (optional)
 const emoji = ref('');
 const xp = ref<number | null>(null);
-const isCustom = ref(false); // paid: chose "Create a custom chore" → editable name
-const picked = ref<PickedChore[]>([]); // paid: presets ticked in the picker
+const isCustom = ref(false); // chose "Create a custom chore" → editable name
+const picked = ref<PickedChore[]>([]); // presets ticked in the picker
 const pickedKeys = computed(() => picked.value.map((p) => p.questTitle));
 // How many chores the risky confirm is about: the ticked risky presets, or the
-// one custom/required chore.
+// one custom chore.
 const riskyPickCount = computed(() =>
-    choreType.value === 'paid' && !isCustom.value
-        ? picked.value.filter((c) => c.risky).length
-        : 1,
+    isCustom.value ? 1 : picked.value.filter((c) => c.risky).length,
 );
-const hasPaidDraft = computed(() => isCustom.value || picked.value.length > 0);
+const hasDraft = computed(() => isCustom.value || picked.value.length > 0);
 const canSubmit = computed(() =>
-    choreType.value === 'paid' && !isCustom.value
-        ? picked.value.length > 0
-        : !!title.value,
+    isCustom.value ? !!title.value : picked.value.length > 0,
 );
 const assignedKid = ref('');
 const dueType = ref<'end_of_day' | 'end_of_week'>('end_of_day');
@@ -241,12 +208,6 @@ function onCustom(name: string) {
     isCustom.value = true;
 }
 
-function applyRequiredPreset(p: RequiredPreset) {
-    title.value = p.plain;
-    questTitle.value = p.quest;
-    emoji.value = p.emoji;
-}
-
 const onTabKeys = useTabKeys(['paid', 'required'] as const, choreType, (t) =>
     switchType(t),
 );
@@ -315,22 +276,33 @@ function confirmRisky() {
     void createChore();
 }
 
-// Paid presets: one POST per ticked chore, in order. Each is dropped from the
-// list as it lands, so if one fails the rest stay put to retry.
+// Ticked presets: one POST per chore, in order. Each is dropped from the list
+// as it lands, so if one fails the rest stay put to retry. On the Required tab
+// every pick goes to the same kid, due type and pay gate.
 async function createPicked() {
     for (const c of [...picked.value]) {
-        await authFetch<Chore>('/chores', {
-            method: 'POST',
-            body: {
-                title: c.title,
-                quest_title: c.questTitle || undefined,
-                chore_type: 'paid' as const,
-                icon_emoji: c.emoji.trim() || undefined,
-                value_cents: c.xp && c.xp > 0 ? Math.round(c.xp) : 0,
-                is_risky: c.risky,
-                eligible_kid_ids: effectiveEligible(eligible.value),
-            },
-        });
+        const common = {
+            title: c.title,
+            quest_title: c.questTitle || undefined,
+            icon_emoji: c.emoji.trim() || undefined,
+            is_risky: c.risky,
+        };
+        const body =
+            choreType.value === 'paid'
+                ? {
+                      ...common,
+                      chore_type: 'paid' as const,
+                      value_cents: c.xp && c.xp > 0 ? Math.round(c.xp) : 0,
+                      eligible_kid_ids: effectiveEligible(eligible.value),
+                  }
+                : {
+                      ...common,
+                      chore_type: 'required' as const,
+                      assigned_kid_id: assignedKid.value,
+                      due_type: dueType.value,
+                      gates_pay: gatesPay.value,
+                  };
+        await authFetch<Chore>('/chores', { method: 'POST', body });
         picked.value = picked.value.filter(
             (p) => p.questTitle !== c.questTitle,
         );
@@ -339,7 +311,7 @@ async function createPicked() {
 
 async function createChore() {
     error.value = null;
-    const isBatch = choreType.value === 'paid' && !isCustom.value;
+    const isBatch = !isCustom.value;
     if (isBatch && !picked.value.length) {
         error.value = 'Pick at least one chore.';
         return;
@@ -619,56 +591,54 @@ onUnmounted(() => {
             </div>
 
             <form @submit.prevent="createChore">
-                <!-- PAID: gamified picker + XP -->
-                <template v-if="choreType === 'paid'">
-                    <ChorePicker
-                        :selected="pickedKeys"
-                        @toggle="onTogglePreset"
-                        @custom="onCustom"
-                    />
+                <!-- Shared picker: same preset list on both tabs; XP only on Paid.
+                     Keyed on the tab so its search box resets on switch. -->
+                <ChorePicker
+                    :key="choreType"
+                    :selected="pickedKeys"
+                    :show-xp="choreType === 'paid'"
+                    @toggle="onTogglePreset"
+                    @custom="onCustom"
+                />
 
-                    <!-- Custom chore → name it yourself (+ optional fun name) -->
-                    <template v-if="isCustom">
-                        <mfp-input
-                            label="Chore name"
-                            name="customTitle"
-                            placeholder="Name your chore"
-                            :value.prop="title"
-                            @input="
-                                title = ($event.target as HTMLInputElement)
-                                    .value
+                <!-- Custom chore → name it yourself (+ optional fun name) -->
+                <template v-if="isCustom">
+                    <mfp-input
+                        label="Chore name"
+                        name="customTitle"
+                        placeholder="Name your chore"
+                        :value.prop="title"
+                        @input="
+                            title = ($event.target as HTMLInputElement).value
+                        "
+                    />
+                    <mfp-input
+                        label="Fun name kids see (optional)"
+                        name="customQuestTitle"
+                        placeholder="Defeat the dish goblins"
+                        :value.prop="questTitle"
+                        @input="
+                            questTitle = ($event.target as HTMLInputElement)
+                                .value
+                        "
+                    />
+                </template>
+                <!-- Presets → one row each: icon, fun name (plain beneath), XP on Paid -->
+                <ul v-else-if="picked.length" class="picked">
+                    <li v-for="c in picked" :key="c.questTitle" class="chosen">
+                        <EmojiField
+                            :model-value="c.emoji"
+                            @update:model-value="
+                                updatePicked(c.questTitle, {
+                                    emoji: $event,
+                                })
                             "
                         />
-                        <mfp-input
-                            label="Fun name kids see (optional)"
-                            name="customQuestTitle"
-                            placeholder="Defeat the dish goblins"
-                            :value.prop="questTitle"
-                            @input="
-                                questTitle = ($event.target as HTMLInputElement)
-                                    .value
-                            "
-                        />
-                    </template>
-                    <!-- Presets → one row each: icon, fun name (plain beneath), XP -->
-                    <ul v-else-if="picked.length" class="picked">
-                        <li
-                            v-for="c in picked"
-                            :key="c.questTitle"
-                            class="chosen"
-                        >
-                            <EmojiField
-                                :model-value="c.emoji"
-                                @update:model-value="
-                                    updatePicked(c.questTitle, {
-                                        emoji: $event,
-                                    })
-                                "
-                            />
-                            <span class="chosen-names">
-                                <strong>{{ c.questTitle }}</strong>
-                                <span class="chosen-plain">{{ c.title }}</span>
-                            </span>
+                        <span class="chosen-names">
+                            <strong>{{ c.questTitle }}</strong>
+                            <span class="chosen-plain">{{ c.title }}</span>
+                        </span>
+                        <template v-if="choreType === 'paid'">
                             <input
                                 class="xp-mini"
                                 type="number"
@@ -688,60 +658,62 @@ onUnmounted(() => {
                                 "
                             />
                             <span class="xp-unit">XP</span>
-                            <button
-                                type="button"
-                                class="notes-toggle risk-toggle"
-                                :aria-pressed="c.risky"
-                                :aria-label="`Risky: ${c.title}`"
-                                title="Risky — warn before a young kid gets it"
-                                @click="
-                                    updatePicked(c.questTitle, {
-                                        risky: !c.risky,
-                                    })
-                                "
-                            >
-                                ⚠️
-                            </button>
-                            <button
-                                type="button"
-                                class="notes-toggle"
-                                :aria-label="`Remove ${c.title}`"
-                                title="Remove"
-                                @click="
-                                    picked = picked.filter(
-                                        (p) => p.questTitle !== c.questTitle,
-                                    )
-                                "
-                            >
-                                ✖️
-                            </button>
-                        </li>
-                    </ul>
-
-                    <div v-if="isCustom" class="row">
-                        <div class="icon-col">
-                            <span class="field-label">Icon</span>
-                            <EmojiField v-model="emoji" />
-                        </div>
-                        <mfp-input
-                            class="xp-in"
-                            label="XP reward"
-                            name="xp"
-                            type="number"
-                            inputmode="numeric"
-                            :value.prop="xpDisplay"
-                            @input="
-                                xp =
-                                    Number(
-                                        ($event.target as HTMLInputElement)
-                                            .value,
-                                    ) || null
+                        </template>
+                        <button
+                            type="button"
+                            class="notes-toggle risk-toggle"
+                            :aria-pressed="c.risky"
+                            :aria-label="`Risky: ${c.title}`"
+                            title="Risky — warn before a young kid gets it"
+                            @click="
+                                updatePicked(c.questTitle, {
+                                    risky: !c.risky,
+                                })
                             "
-                        />
-                    </div>
+                        >
+                            ⚠️
+                        </button>
+                        <button
+                            type="button"
+                            class="notes-toggle"
+                            :aria-label="`Remove ${c.title}`"
+                            title="Remove"
+                            @click="
+                                picked = picked.filter(
+                                    (p) => p.questTitle !== c.questTitle,
+                                )
+                            "
+                        >
+                            ✖️
+                        </button>
+                    </li>
+                </ul>
 
-                    <!-- §3b eligibility: which kids may claim it -->
-                    <div v-if="hasPaidDraft && kids.length" class="field">
+                <div v-if="isCustom" class="row">
+                    <div class="icon-col">
+                        <span class="field-label">Icon</span>
+                        <EmojiField v-model="emoji" />
+                    </div>
+                    <mfp-input
+                        v-if="choreType === 'paid'"
+                        class="xp-in"
+                        label="XP reward"
+                        name="xp"
+                        type="number"
+                        inputmode="numeric"
+                        :value.prop="xpDisplay"
+                        @input="
+                            xp =
+                                Number(
+                                    ($event.target as HTMLInputElement).value,
+                                ) || null
+                        "
+                    />
+                </div>
+
+                <!-- PAID: §3b eligibility, which kids may claim it -->
+                <template v-if="choreType === 'paid'">
+                    <div v-if="hasDraft && kids.length" class="field">
                         <span class="field-label">{{
                             picked.length > 1
                                 ? 'Who can claim these?'
@@ -772,70 +744,17 @@ onUnmounted(() => {
                     </label>
                 </template>
 
-                <!-- REQUIRED: name + assignee + due + pay gate -->
+                <!-- REQUIRED: assignee + due + pay gate (shared by every pick) -->
                 <template v-else>
-                    <div class="field">
-                        <span class="field-label">Quick picks</span>
-                        <div class="req-presets">
-                            <button
-                                v-for="p in REQUIRED_PRESETS"
-                                :key="p.plain"
-                                type="button"
-                                class="req-preset"
-                                :class="{ sel: title === p.plain }"
-                                :aria-pressed="title === p.plain"
-                                @click="applyRequiredPreset(p)"
-                            >
-                                <span class="req-preset-emoji">{{
-                                    p.emoji
-                                }}</span>
-                                <span class="chosen-names">
-                                    <strong>{{ p.quest }}</strong>
-                                    <span class="chosen-plain">{{
-                                        p.plain
-                                    }}</span>
-                                </span>
-                            </button>
-                        </div>
-                    </div>
-                    <mfp-input
-                        label="Chore name"
-                        name="reqTitle"
-                        placeholder="Make your bed"
-                        :value.prop="title"
-                        @input="
-                            title = ($event.target as HTMLInputElement).value
-                        "
-                    />
-                    <mfp-input
-                        label="Fun name kids see (optional)"
-                        name="reqQuestTitle"
-                        placeholder="Tame the bed-beast"
-                        :value.prop="questTitle"
-                        @input="
-                            questTitle = ($event.target as HTMLInputElement)
-                                .value
-                        "
-                    />
-                    <div class="row">
-                        <div class="icon-col">
-                            <span class="field-label">Icon</span>
-                            <EmojiField v-model="emoji" />
-                        </div>
-                        <label class="field grow-field">
-                            <span class="field-label">Assign to</span>
-                            <select v-model="assignedKid" class="select">
-                                <option value="" disabled>Pick a kid…</option>
-                                <option
-                                    v-for="k in kids"
-                                    :key="k.id"
-                                    :value="k.id"
-                                >
-                                    {{ k.display_name }}
-                                </option>
-                            </select>
-                        </label>
-                    </div>
+                    <label class="field">
+                        <span class="field-label">Assign to</span>
+                        <select v-model="assignedKid" class="select">
+                            <option value="" disabled>Pick a kid…</option>
+                            <option v-for="k in kids" :key="k.id" :value="k.id">
+                                {{ k.display_name }}
+                            </option>
+                        </select>
+                    </label>
                     <label class="field">
                         <span class="field-label">Due</span>
                         <select v-model="dueType" class="select">
@@ -850,7 +769,7 @@ onUnmounted(() => {
                             for review</span
                         >
                     </label>
-                    <label class="check-field">
+                    <label v-if="isCustom" class="check-field">
                         <input v-model="isRisky" type="checkbox" />
                         <span
                             >⚠️ Risky — warn before assigning to a young
@@ -1444,32 +1363,6 @@ form {
 .chosen-plain {
     font-size: 0.8rem;
     color: var(--color-text-muted);
-}
-.req-presets {
-    display: flex;
-    flex-direction: column;
-    gap: 0.4rem;
-}
-.req-preset {
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-    min-height: 44px;
-    padding: 0.5rem 0.75rem;
-    border: 2px solid var(--color-surface-muted, #e6e0f5);
-    border-radius: var(--radius-md, 0.75rem);
-    background: var(--color-surface, #fff);
-    color: var(--color-text-default);
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
-}
-.req-preset.sel {
-    border-color: var(--color-brand-primary, #6c4ce0);
-    background: var(--color-brand-subtle, #efe7ff);
-}
-.req-preset-emoji {
-    font-size: 1.35rem;
 }
 .emoji-in {
     width: 5rem;

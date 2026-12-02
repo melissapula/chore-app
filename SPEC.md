@@ -173,11 +173,15 @@ Every table below carries a `household_id` for tenant isolation (enforced via Su
 > when unset. The create-chore form offers a "✨ make it epic" button that suggests
 > a flavored name (a template/word-bank generator to start; could call an LLM
 > later). Pure display flavor — it never changes a chore's type, XP value, or state
-> machine. The Required tab offers its own quick-pick presets (hamper, tidy room,
-> homework, instrument practice) that fill the plain name, fun name and icon; the
-> parent still picks the kid, due date and pay gate. The paid picker's presets
-> each carry their own risky flag, so a preset like "Clean the oven" arrives
-> pre-marked risky; the parent can toggle it per chore before creating.
+> machine. Both tabs of the create form use the same searchable, multi-select
+> preset picker over one shared list (`frontend/app/utils/chorePresets.ts`), so
+> every preset is offered as either paid or required. Each ticked preset becomes
+> its own template. On the Paid tab each carries its own XP; the Required tab
+> hides XP and gives every ticked chore the same kid, due date and pay gate.
+> Presets each carry their own risky flag, so a preset like "Clean the oven"
+> arrives pre-marked risky; the parent can toggle it per chore before creating.
+> The list lives in code for now; a per-household list parents can edit in the
+> app is a possible follow-up.
 
 ### chore_instances (the live, claimable items)
 
