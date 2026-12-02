@@ -175,7 +175,9 @@ Every table below carries a `household_id` for tenant isolation (enforced via Su
 > later). Pure display flavor — it never changes a chore's type, XP value, or state
 > machine. The Required tab offers its own quick-pick presets (hamper, tidy room,
 > homework, instrument practice) that fill the plain name, fun name and icon; the
-> parent still picks the kid, due date and pay gate.
+> parent still picks the kid, due date and pay gate. The paid picker's presets
+> each carry their own risky flag, so a preset like "Clean the oven" arrives
+> pre-marked risky; the parent can toggle it per chore before creating.
 
 ### chore_instances (the live, claimable items)
 
