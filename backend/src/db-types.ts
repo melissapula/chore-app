@@ -26,6 +26,11 @@ export interface ChoreRow {
     est_minutes: number | null;
     category: string | null;
     recurrence: string;
+    recurrence_config: {
+        days: number[];
+        every?: number;
+        start?: string;
+    } | null;
     start_timer_mins: number | null;
     finish_timer_mins: number | null;
     gates_pay: boolean;
@@ -54,6 +59,7 @@ export interface ChoreInstanceRow {
     approved_at: string | null;
     approved_by: string | null;
     value_cents_snapshot: number;
+    spawned_for: string | null;
     created_at: string;
 }
 

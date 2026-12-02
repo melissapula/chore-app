@@ -5,6 +5,7 @@
 //     kid marks done → parent confirms. Can gate the week's pay.
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import type { ChorePreset } from '~/utils/chorePresets';
+import type { RepeatConfig, RepeatState } from '~/utils/recurrence';
 
 const { authFetch } = useApi();
 const supabase = useSupabaseClient();
@@ -22,6 +23,7 @@ interface Chore {
     gates_pay: boolean;
     is_risky: boolean;
     active: boolean;
+    recurrence_config: RepeatConfig | null; // SPEC §3; null = one-time
 }
 
 interface Instance {
@@ -100,6 +102,7 @@ const dueType = ref<'end_of_day' | 'end_of_week'>('end_of_day');
 const gatesPay = ref(false);
 const eligible = ref<string[]>([]); // paid: checked kids; empty/all = open to everyone
 const isRisky = ref(false);
+const repeat = ref<RepeatState>(emptyRepeat(localToday())); // shared by every pick
 const riskyPrompt = ref<string | null>(null); // names awaiting the young-kid confirm
 const riskyConfirmed = ref(false);
 const creating = ref(false);
@@ -116,6 +119,7 @@ const editDue = ref<'end_of_day' | 'end_of_week'>('end_of_day');
 const editGates = ref(false);
 const editEligible = ref<string[]>([]);
 const editRisky = ref(false);
+const editRepeat = ref<RepeatState>(emptyRepeat(localToday()));
 const editRiskyPrompt = ref<string | null>(null);
 const editRiskyConfirmed = ref(false);
 const savingEdit = ref(false);
@@ -223,9 +227,18 @@ function switchType(t: 'paid' | 'required') {
     picked.value = [];
     eligible.value = [];
     isRisky.value = false;
+    repeat.value = emptyRepeat(localToday());
     riskyPrompt.value = null;
     riskyConfirmed.value = false;
     error.value = null;
+}
+
+// The date input can be cleared; every 2+ weeks needs it to pick the "on" weeks.
+function repeatProblem(r: RepeatState): string | null {
+    if (r.days.length && r.everyWeeks > 1 && !r.start) {
+        return 'Pick the date the schedule starts from.';
+    }
+    return null;
 }
 
 const STATE_LABEL: Record<string, string> = {
@@ -286,6 +299,7 @@ async function createPicked() {
             quest_title: c.questTitle || undefined,
             icon_emoji: c.emoji.trim() || undefined,
             is_risky: c.risky,
+            ...repeatBody(repeat.value),
         };
         const body =
             choreType.value === 'paid'
@@ -324,6 +338,11 @@ async function createChore() {
         error.value = 'Pick which kid this required chore is for.';
         return;
     }
+    const badRepeat = repeatProblem(repeat.value);
+    if (badRepeat) {
+        error.value = badRepeat;
+        return;
+    }
     // §3b: a risky chore aimed at a young kid needs a soft confirmation first.
     const young = youngAffected(
         isBatch ? picked.value.some((c) => c.risky) : isRisky.value,
@@ -350,6 +369,7 @@ async function createChore() {
         gatesPay.value = false;
         eligible.value = [];
         isRisky.value = false;
+        repeat.value = emptyRepeat(localToday());
         riskyPrompt.value = null;
         riskyConfirmed.value = false;
         await loadAll(true);
@@ -374,6 +394,7 @@ async function createSingle() {
                       xp.value && xp.value > 0 ? Math.round(xp.value) : 0,
                   is_risky: isRisky.value,
                   eligible_kid_ids: effectiveEligible(eligible.value),
+                  ...repeatBody(repeat.value),
               }
             : {
                   title: title.value.trim(),
@@ -384,6 +405,7 @@ async function createSingle() {
                   due_type: dueType.value,
                   gates_pay: gatesPay.value,
                   is_risky: isRisky.value,
+                  ...repeatBody(repeat.value),
               };
     await authFetch<Chore>('/chores', { method: 'POST', body });
 }
@@ -401,6 +423,7 @@ function startEdit(c: Chore) {
     editGates.value = c.gates_pay;
     editEligible.value = c.eligible_kid_ids ? [...c.eligible_kid_ids] : [];
     editRisky.value = c.is_risky;
+    editRepeat.value = repeatFromConfig(c.recurrence_config, localToday());
     editRiskyPrompt.value = null;
     editRiskyConfirmed.value = false;
     error.value = null;
@@ -422,6 +445,11 @@ async function saveEdit() {
     }
     if (editType.value === 'required' && !editAssignee.value) {
         error.value = 'Pick which kid this required chore is for.';
+        return;
+    }
+    const badRepeat = repeatProblem(editRepeat.value);
+    if (badRepeat) {
+        error.value = badRepeat;
         return;
     }
     const young = youngAffected(
@@ -448,6 +476,7 @@ async function saveEdit() {
                               : 0,
                       is_risky: editRisky.value,
                       eligible_kid_ids: effectiveEligible(editEligible.value),
+                      ...repeatBody(editRepeat.value),
                   }
                 : {
                       title: editTitle.value.trim(),
@@ -457,6 +486,7 @@ async function saveEdit() {
                       due_type: editDue.value,
                       gates_pay: editGates.value,
                       is_risky: editRisky.value,
+                      ...repeatBody(editRepeat.value),
                   };
         await authFetch(`/chores/${editId.value}`, { method: 'PATCH', body });
         editId.value = null;
@@ -782,6 +812,9 @@ onUnmounted(() => {
                     </p>
                 </template>
 
+                <!-- §3 recurring: same schedule for every pick -->
+                <RepeatField v-if="hasDraft" v-model="repeat" />
+
                 <mfp-button
                     type="submit"
                     variant="primary"
@@ -851,6 +884,12 @@ onUnmounted(() => {
                                 }}<template v-if="c.gates_pay">
                                     · 🔒 gates pay</template
                                 >
+                            </span>
+                            <span
+                                v-if="describeRepeat(c.recurrence_config)"
+                                class="repeat-sub"
+                            >
+                                🔁 {{ describeRepeat(c.recurrence_config) }}
                             </span>
                         </span>
                         <button
@@ -984,6 +1023,8 @@ onUnmounted(() => {
                                 young kid</span
                             >
                         </label>
+
+                        <RepeatField v-model="editRepeat" />
 
                         <div class="edit-actions">
                             <mfp-button
@@ -1501,7 +1542,8 @@ form {
     color: var(--color-brand-primary, #6c4ce0);
     font-weight: 700;
 }
-.req-sub {
+.req-sub,
+.repeat-sub {
     font-size: 0.8rem;
     color: var(--color-text-muted);
 }

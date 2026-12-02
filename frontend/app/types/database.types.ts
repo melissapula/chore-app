@@ -29,6 +29,7 @@ export type Database = {
                     gates_pay: boolean;
                     household_id: string;
                     id: string;
+                    spawned_for: string | null;
                     start_deadline: string | null;
                     started_at: string | null;
                     state: Database['chore']['Enums']['instance_state'];
@@ -50,6 +51,7 @@ export type Database = {
                     gates_pay?: boolean;
                     household_id: string;
                     id?: string;
+                    spawned_for?: string | null;
                     start_deadline?: string | null;
                     started_at?: string | null;
                     state: Database['chore']['Enums']['instance_state'];
@@ -70,6 +72,7 @@ export type Database = {
                     gates_pay?: boolean;
                     household_id?: string;
                     id?: string;
+                    spawned_for?: string | null;
                     start_deadline?: string | null;
                     started_at?: string | null;
                     state?: Database['chore']['Enums']['instance_state'];
@@ -280,6 +283,7 @@ export type Database = {
                     join_code: string | null;
                     join_code_expires_at: string | null;
                     name: string;
+                    timezone: string;
                 };
                 ComputedFields: never;
                 Insert: {
@@ -290,6 +294,7 @@ export type Database = {
                     join_code?: string | null;
                     join_code_expires_at?: string | null;
                     name: string;
+                    timezone?: string;
                 };
                 Update: {
                     created_at?: string;
@@ -299,6 +304,7 @@ export type Database = {
                     join_code?: string | null;
                     join_code_expires_at?: string | null;
                     name?: string;
+                    timezone?: string;
                 };
                 Relationships: [];
             };
@@ -678,6 +684,7 @@ export type Database = {
                     gates_pay: boolean;
                     household_id: string;
                     id: string;
+                    spawned_for: string | null;
                     start_deadline: string | null;
                     started_at: string | null;
                     state: Database['chore']['Enums']['instance_state'];
@@ -715,6 +722,7 @@ export type Database = {
                     gates_pay: boolean;
                     household_id: string;
                     id: string;
+                    spawned_for: string | null;
                     start_deadline: string | null;
                     started_at: string | null;
                     state: Database['chore']['Enums']['instance_state'];
@@ -752,6 +760,7 @@ export type Database = {
                     gates_pay: boolean;
                     household_id: string;
                     id: string;
+                    spawned_for: string | null;
                     start_deadline: string | null;
                     started_at: string | null;
                     state: Database['chore']['Enums']['instance_state'];
@@ -793,6 +802,7 @@ export type Database = {
                 Args: Record<PropertyKey, never>;
                 Returns: string;
             };
+            spawn_recurring: { Args: { p_now?: string }; Returns: number };
             start_guild_quest: {
                 Args: {
                     p_reward: string;
@@ -837,6 +847,7 @@ export type Database = {
                     gates_pay: boolean;
                     household_id: string;
                     id: string;
+                    spawned_for: string | null;
                     start_deadline: string | null;
                     started_at: string | null;
                     state: Database['chore']['Enums']['instance_state'];
@@ -866,6 +877,7 @@ export type Database = {
                     gates_pay: boolean;
                     household_id: string;
                     id: string;
+                    spawned_for: string | null;
                     start_deadline: string | null;
                     started_at: string | null;
                     state: Database['chore']['Enums']['instance_state'];

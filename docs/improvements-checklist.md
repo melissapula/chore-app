@@ -14,11 +14,6 @@ with `SPEC.md` updated in the same PR.
 | 5th   | #2 Progress reports             | Read-only; better once the other items create the data         |
 | 6th   | #6 New-user tour                | Last, so it shows the finished pages                           |
 
-> Heads-up: uncommitted recurring-chore work sits on `feat/recurring-chores` in the main
-> `chore-app` folder (`supabase/migrations/0024_recurring_chores.sql`,
-> `backend/src/chores/recurrence.ts`, `backend/src/chores/recurrence.spec.ts`,
-> `supabase/tests/080-recurring.test.sql`, plus edits to the chores service/DTOs). It covers
-> weekday repeats only; #4 picks it up from there.
 
 ---
 
@@ -53,13 +48,15 @@ with `SPEC.md` updated in the same PR.
 
 ## #4 Recurring chores (required and paid)
 
-- [ ] Move the existing recurrence work to its own branch
-- [ ] Specific weekdays, e.g. make your bed Mon-Fri (already built)
-- [ ] Every N weeks, e.g. change sheets every other Saturday (needs a start date)
-- [ ] Paid chores that open up on a schedule, e.g. vacuum the basement available every Monday
-- [ ] Recurrence picker in the create and edit forms
-- [ ] Show the schedule on the chore card ("🔁 every other Sat")
-- [ ] Update SPEC, add pgTAP + e2e tests, regenerate DB types
+- [x] Move the existing recurrence work to its own branch (`feat/recurring-chores`)
+- [x] Specific weekdays, e.g. make your bed Mon-Fri
+- [x] Every N weeks, e.g. change sheets every other Saturday (needs a start date)
+- [x] Paid chores that open up on a schedule, e.g. vacuum the basement available every Monday
+- [x] Recurrence picker in the create and edit forms (`components/RepeatField.vue`)
+- [x] Show the schedule on the chore card ("🔁 every other Sat")
+- [x] Update SPEC, add pgTAP + e2e tests, regenerate DB types
+- [x] **Decided:** every 1-4 weeks; the start date's Monday-to-Sunday week is the first "on" week
+- [ ] Apply migration 0024 to the live project after the PR merges (turns on `pg_cron`)
 
 ## #3 Chore reminders set by parents
 

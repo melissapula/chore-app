@@ -9,6 +9,7 @@ import {
     IsUUID,
     Min,
 } from 'class-validator';
+import { IsEveryWeeks, IsRepeatDays, IsRepeatStart } from '../recurrence';
 
 /**
  * Create a chore template (SPEC §4, chores). Covers both types; the service and
@@ -46,9 +47,21 @@ export class CreateChoreDto {
     @IsString()
     category?: string;
 
+    // §3 days it repeats on (0 = Sunday); omitted or empty = one-time.
+    // Mapped to recurrence / recurrence_config by the service.
     @IsOptional()
-    @IsIn(['once', 'daily', 'weekly', 'custom'])
-    recurrence?: 'once' | 'daily' | 'weekly' | 'custom';
+    @IsRepeatDays()
+    repeat_days?: number[];
+
+    // §3 weeks between "on" weeks (1 = every week); needs repeat_start above 1.
+    @IsOptional()
+    @IsEveryWeeks()
+    repeat_every_weeks?: number;
+
+    // §3 YYYY-MM-DD the schedule counts from; nothing spawns before it.
+    @IsOptional()
+    @IsRepeatStart()
+    repeat_start?: string;
 
     @IsOptional()
     @IsInt()

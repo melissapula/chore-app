@@ -204,9 +204,9 @@ household + role). The caller must have a `chore.users` row — call the
 | `POST /kids`                        | parent  | Add a kid: admin-creates auth user (service role) + `chore.users` row. Username + PIN login. |
 | `PATCH /kids/:id`                    | parent  | Edit a kid (service role): name/avatar → `chore.users`; new username/PIN also re-derive the Auth email/password. |
 | `DELETE /kids/:id`                   | parent  | Delete a kid (service role): admin-delete the Auth user; `auth.users → chore.users` cascade removes their ledger, quests, notes. |
-| `POST /chores`                      | parent  | Create a chore template                          |
+| `POST /chores`                      | parent  | Create a chore template; optional repeat schedule (`repeat_days`, `repeat_every_weeks`, `repeat_start`) — `spawn_recurring()` + `pg_cron` (migration 0024) spawns it on its days |
 | `GET /chores`                       | member  | List household templates                         |
-| `PATCH /chores/:id`                 | parent  | Edit a template (title, icon, XP, assignee, due, gate…). `chore_type` is not editable. |
+| `PATCH /chores/:id`                 | parent  | Edit a template (title, icon, XP, assignee, due, gate, repeat schedule…). `chore_type` is not editable. |
 | `POST /chores/:id/instances`        | parent  | Spawn a paid instance (→ OPEN)                   |
 | `GET /chore-instances`              | member  | The household's live pool                        |
 | `DELETE /chore-instances/:id`       | parent  | Remove a live instance from the pool (RLS `instances_delete_parent`; ledger FK set null preserves earned XP). |
