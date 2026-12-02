@@ -43,11 +43,13 @@ with `SPEC.md` updated in the same PR.
 
 ## #1 Required chores use the same list as paid chores
 
-- [ ] Merge `REQUIRED_PRESETS` (`frontend/app/pages/chores.vue`) and the paid list
+- [x] Merge `REQUIRED_PRESETS` (`frontend/app/pages/chores.vue`) and the paid list
       (`frontend/app/components/ChorePicker.vue`) into one list
-- [ ] Use the same multi-select picker on the Required tab (no XP there)
-- [ ] **Decide:** list lives in code, or in the database so parents can add/remove/rename
-      chores in the app (leaning toward database)
+      (`frontend/app/utils/chorePresets.ts`)
+- [x] Use the same multi-select picker on the Required tab (no XP there)
+- [x] **Decided:** list lives in code for now; a database list parents can edit in the
+      app is its own follow-up ticket
+- [x] **Decided:** every preset shows on both tabs
 
 ## #4 Recurring chores (required and paid)
 
