@@ -9,6 +9,7 @@ import {
     Min,
     ValidateIf,
 } from 'class-validator';
+import { IsEveryWeeks, IsRepeatDays, IsRepeatStart } from '../recurrence';
 
 /**
  * Edit an existing chore template. All fields optional — only what's sent is
@@ -71,4 +72,18 @@ export class UpdateChoreDto {
     @IsOptional()
     @IsBoolean()
     active?: boolean;
+
+    // §3 days it repeats on (0 = Sunday); [] makes it one-time again.
+    // The schedule is replaced as a whole: send repeat_days with the other two.
+    @IsOptional()
+    @IsRepeatDays()
+    repeat_days?: number[];
+
+    @IsOptional()
+    @IsEveryWeeks()
+    repeat_every_weeks?: number;
+
+    @IsOptional()
+    @IsRepeatStart()
+    repeat_start?: string;
 }

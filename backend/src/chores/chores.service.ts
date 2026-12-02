@@ -9,6 +9,7 @@ import { AuthUser } from '../auth/auth-user.interface';
 import { CreateChoreDto } from './dto/create-chore.dto';
 import { UpdateChoreDto } from './dto/update-chore.dto';
 import { ChoreInstanceRow, ChoreRow, DbResult } from '../db-types';
+import { recurrenceColumns } from './recurrence';
 
 @Injectable()
 export class ChoresService {
@@ -37,8 +38,15 @@ export class ChoresService {
             }
         }
 
+        const { repeat_days, repeat_every_weeks, repeat_start, ...fields } =
+            dto;
         const row = {
-            ...dto,
+            ...fields,
+            ...recurrenceColumns({
+                days: repeat_days ?? [],
+                everyWeeks: repeat_every_weeks,
+                start: repeat_start,
+            }),
             household_id: user.householdId,
             // Required chores are always $0 (SPEC §3a); paid default to 0 if omitted.
             value_cents:
@@ -67,10 +75,32 @@ export class ChoresService {
         if (Object.keys(dto).length === 0) {
             throw new BadRequestException('Nothing to update');
         }
+        const { repeat_days, repeat_every_weeks, repeat_start, ...fields } =
+            dto;
+        // The schedule is replaced whole, so its parts only make sense with days.
+        if (
+            repeat_days === undefined &&
+            (repeat_every_weeks !== undefined || repeat_start !== undefined)
+        ) {
+            throw new BadRequestException(
+                'Send repeat_days with repeat_every_weeks and repeat_start',
+            );
+        }
+        const changes =
+            repeat_days === undefined
+                ? fields
+                : {
+                      ...fields,
+                      ...recurrenceColumns({
+                          days: repeat_days,
+                          everyWeeks: repeat_every_weeks,
+                          start: repeat_start,
+                      }),
+                  };
         const db = this.supabase.userClient(user.accessToken);
         const { data, error } = (await db
             .from('chores')
-            .update(dto)
+            .update(changes)
             .eq('id', id)
             .select()
             .maybeSingle()) as DbResult<ChoreRow>;
@@ -112,7 +142,8 @@ export class ChoresService {
      *  - Paid:     state OPEN, ready to claim (SPEC §2).
      *  - Required: state ASSIGNED to the template's kid, with a due_date derived
      *              from due_type (SPEC §3a). No timers, no race.
-     * Recurring auto-spawn comes in a later build step.
+     * Recurring templates are also spawned on their days by the DB's
+     * spawn_recurring() (migration 0024); a manual spawn here stays allowed.
      */
     async spawnInstance(user: AuthUser, choreId: string) {
         this.assertParent(user);

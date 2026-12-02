@@ -86,4 +86,78 @@ describe('backend smoke (e2e)', () => {
 
         expect(res.body).not.toHaveProperty('is_admin');
     });
+
+    it('stores repeat days on create and clears them on edit', async () => {
+        const created = await http()
+            .post('/chores')
+            .set('Authorization', asParent())
+            .send({ title: 'Dishes', chore_type: 'paid', repeat_days: [5, 1] })
+            .expect(201);
+        expect(created.body).toMatchObject({
+            recurrence: 'weekly',
+            recurrence_config: { days: [1, 5] },
+        });
+
+        const edited = await http()
+            .patch(`/chores/${(created.body as IdRow).id}`)
+            .set('Authorization', asParent())
+            .send({ repeat_days: [] })
+            .expect(200);
+        expect(edited.body).toMatchObject({
+            recurrence: 'once',
+            recurrence_config: null,
+        });
+    });
+
+    it('rejects an out-of-range repeat day', async () => {
+        await http()
+            .post('/chores')
+            .set('Authorization', asParent())
+            .send({ title: 'Dishes', chore_type: 'paid', repeat_days: [7] })
+            .expect(400);
+    });
+
+    it('stores an every-other-week schedule with its start date', async () => {
+        const res = await http()
+            .post('/chores')
+            .set('Authorization', asParent())
+            .send({
+                title: 'Change sheets',
+                chore_type: 'paid',
+                repeat_days: [6],
+                repeat_every_weeks: 2,
+                repeat_start: '2026-12-05',
+            })
+            .expect(201);
+        expect(res.body).toMatchObject({
+            recurrence: 'weekly',
+            recurrence_config: { days: [6], every: 2, start: '2026-12-05' },
+        });
+    });
+
+    it('refuses every other week without a start date', async () => {
+        await http()
+            .post('/chores')
+            .set('Authorization', asParent())
+            .send({
+                title: 'Change sheets',
+                chore_type: 'paid',
+                repeat_days: [6],
+                repeat_every_weeks: 2,
+            })
+            .expect(400);
+    });
+
+    it('refuses an edit that changes the interval without the days', async () => {
+        const created = await http()
+            .post('/chores')
+            .set('Authorization', asParent())
+            .send({ title: 'Dishes', chore_type: 'paid', repeat_days: [1] })
+            .expect(201);
+        await http()
+            .patch(`/chores/${(created.body as IdRow).id}`)
+            .set('Authorization', asParent())
+            .send({ repeat_every_weeks: 2, repeat_start: '2026-12-07' })
+            .expect(400);
+    });
 });

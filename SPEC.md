@@ -61,6 +61,15 @@ A multi-tenant family chore tracker reskinned as a light RPG. Kids earn **XP** f
 
 A chore is a **template**; each occurrence is an **instance**. A one-time chore has a single instance. A recurring chore (e.g. "dishes," daily) spawns a fresh instance on its schedule. The state machine above runs on _instances_. This matters for goals — weekly goals can lean on repeatable chores, not just one-offs.
 
+**Schedule.** A parent picks the days of the week a chore repeats on (Mon–Fri, Sat only, …) and how far apart the "on" weeks are: every week, every other week, or every 3 or 4 weeks. Every 2+ weeks needs a start date. The start date's week (Monday to Sunday) is the first "on" week, and nothing spawns before that date. No days picked = a one-time chore. Paid and required chores both repeat. The chore list shows the schedule ("🔁 every other Sat").
+
+**Spawning.** `spawn_recurring()` (migration 0024) runs inside the database every 15 minutes via `pg_cron`, so it keeps working while the backend sleeps. On each scheduled day, in the household's own time zone (`households.timezone`):
+
+- **required:** a fresh `ASSIGNED` instance for the template's kid, due at the end of that local day, or of the local week (Sunday) for `end_of_week`.
+- **paid:** a fresh `OPEN` instance, unless an unclaimed copy of that chore is still waiting in the pool, so the pool doesn't pile up.
+
+Each scheduled instance is stamped with the local date it's for (`spawned_for`), and `(chore_id, spawned_for)` is unique, so a rerun can't create a second copy for the same day. The parent's manual **Add to pool / Assign** still works on a repeating chore; it leaves `spawned_for` empty and doesn't count as that day's scheduled copy.
+
 ---
 
 ## 3a. Required (unpaid) chores & the weekly pay gate
@@ -122,13 +131,14 @@ Every table below carries a `household_id` for tenant isolation (enforced via Su
 
 ### households
 
-| column                    | type        | notes                         |
-| ------------------------- | ----------- | ----------------------------- |
-| id                        | uuid pk     |                               |
-| name                      | text        | "The Freundschuh-Pula Family" |
-| default_start_timer_mins  | int         | default 1440 (24h)            |
-| default_finish_timer_mins | int         | default 120 (2h)              |
-| created_at                | timestamptz |                               |
+| column                    | type        | notes                                                                               |
+| ------------------------- | ----------- | ----------------------------------------------------------------------------------- |
+| id                        | uuid pk     |                                                                                     |
+| name                      | text        | "The Freundschuh-Pula Family"                                                       |
+| default_start_timer_mins  | int         | default 1440 (24h)                                                                  |
+| default_finish_timer_mins | int         | default 120 (2h)                                                                    |
+| timezone                  | text        | IANA zone, default `America/Chicago`; recurring chores spawn on its local date (§3) |
+| created_at                | timestamptz |                                                                                     |
 
 ### users
 
@@ -145,27 +155,27 @@ Every table below carries a `household_id` for tenant isolation (enforced via Su
 
 ### chores (templates)
 
-| column            | type        | notes                                                                                                 |
-| ----------------- | ----------- | ----------------------------------------------------------------------------------------------------- |
-| id                | uuid pk     |                                                                                                       |
-| household_id      | uuid fk     |                                                                                                       |
-| title             | text        | plain name ("Sweep floors") — canonical, used in lists/search                                         |
-| quest_title       | text null   | gamified name kids see ("Sweep floors for booby traps"); falls back to `title`                        |
-| icon_emoji        | text        | picker value                                                                                          |
-| chore_type        | enum        | `paid` \| `required` — see §4a                                                                        |
-| value_cents       | int         | dollar value in cents; 0 for required                                                                 |
-| est_minutes       | int         | powers "fastest path" goal bundles                                                                    |
-| category          | text        | kitchen, outdoor, pet, etc.                                                                           |
-| recurrence        | enum        | `once` \| `daily` \| `weekly` \| `custom`                                                             |
-| recurrence_config | jsonb       | days of week, etc.                                                                                    |
-| start_timer_mins  | int null    | null = use household default (paid only)                                                              |
-| finish_timer_mins | int null    | null = use household default (paid only)                                                              |
-| gates_pay         | bool        | required chores only: does missing it hold that week's pay?                                           |
-| is_risky          | bool        | flags a chore as risky (mower, stove, ladder) → parent gets a warning before assigning to a young kid |
-| assigned_kid_id   | uuid null   | required chores: the specific kid it belongs to                                                       |
-| eligible_kid_ids  | uuid[] null | paid chores: **parent picks exactly which kids this is available to.** null = all kids                |
-| due_type          | enum        | required chores: `end_of_day` \| `end_of_week`                                                        |
-| active            | bool        |                                                                                                       |
+| column            | type        | notes                                                                                                      |
+| ----------------- | ----------- | ---------------------------------------------------------------------------------------------------------- |
+| id                | uuid pk     |                                                                                                            |
+| household_id      | uuid fk     |                                                                                                            |
+| title             | text        | plain name ("Sweep floors") — canonical, used in lists/search                                              |
+| quest_title       | text null   | gamified name kids see ("Sweep floors for booby traps"); falls back to `title`                             |
+| icon_emoji        | text        | picker value                                                                                               |
+| chore_type        | enum        | `paid` \| `required` — see §4a                                                                             |
+| value_cents       | int         | dollar value in cents; 0 for required                                                                      |
+| est_minutes       | int         | powers "fastest path" goal bundles                                                                         |
+| category          | text        | kitchen, outdoor, pet, etc.                                                                                |
+| recurrence        | enum        | `once` or `weekly` (§3); `daily` and `custom` are unused and rejected by a check                           |
+| recurrence_config | jsonb       | weekly only: `{"days":[1,3,5]}` (0 = Sunday), plus `"every": 2-4` and a `"start"` date for every few weeks |
+| start_timer_mins  | int null    | null = use household default (paid only)                                                                   |
+| finish_timer_mins | int null    | null = use household default (paid only)                                                                   |
+| gates_pay         | bool        | required chores only: does missing it hold that week's pay?                                                |
+| is_risky          | bool        | flags a chore as risky (mower, stove, ladder) → parent gets a warning before assigning to a young kid      |
+| assigned_kid_id   | uuid null   | required chores: the specific kid it belongs to                                                            |
+| eligible_kid_ids  | uuid[] null | paid chores: **parent picks exactly which kids this is available to.** null = all kids                     |
+| due_type          | enum        | required chores: `end_of_day` \| `end_of_week`                                                             |
+| active            | bool        |                                                                                                            |
 
 > **Gamified titles.** Every chore carries a plain `title` (canonical, used in
 > lists/search) and an optional `quest_title` — the fun, quest-flavored name kids
@@ -203,6 +213,7 @@ Every table below carries a `household_id` for tenant isolation (enforced via Su
 | approved_at          | timestamptz null | approved (paid) / confirmed (required)                                                            |
 | approved_by          | uuid null        | parent id                                                                                         |
 | value_cents_snapshot | int              | value locked at instance creation (0 for required)                                                |
+| spawned_for          | date null        | local date a scheduled spawn is for (§3); null for a manual spawn                                 |
 
 > **Timers = stored deadlines, not counters.** The backend compares `now()` to the deadline. A cron sweep (every minute, `@nestjs/schedule`) releases expired `CLAIMED` paid instances, notifies parents about expired `IN_PROGRESS` ones, and marks required instances `MISSED` when their `due_date` passes. The UI countdown is just `deadline - now`. Because the sweep can't run while the backend sleeps, the start-timer is also checked lazily: `claim_instance` treats a lapsed `CLAIMED` instance as `OPEN`, and `start_instance` refuses one past its `start_deadline` (migration 0021). The sweep then only tidies state.
 
