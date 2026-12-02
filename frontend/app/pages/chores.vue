@@ -51,6 +51,7 @@ interface PickedChore {
     questTitle: string; // gamified name kids see (also the picker's key)
     emoji: string;
     xp: number | null;
+    risky: boolean; // per-chore §3b flag, pre-ticked by risky presets
 }
 
 // SPEC §3b: the risky-chore warning only fires for kids under this age.
@@ -114,6 +115,13 @@ const xp = ref<number | null>(null);
 const isCustom = ref(false); // paid: chose "Create a custom chore" → editable name
 const picked = ref<PickedChore[]>([]); // paid: presets ticked in the picker
 const pickedKeys = computed(() => picked.value.map((p) => p.questTitle));
+// How many chores the risky confirm is about: the ticked risky presets, or the
+// one custom/required chore.
+const riskyPickCount = computed(() =>
+    choreType.value === 'paid' && !isCustom.value
+        ? picked.value.filter((c) => c.risky).length
+        : 1,
+);
 const hasPaidDraft = computed(() => isCustom.value || picked.value.length > 0);
 const canSubmit = computed(() =>
     choreType.value === 'paid' && !isCustom.value
@@ -211,6 +219,7 @@ function onTogglePreset(p: ChorePreset) {
             questTitle: p.title,
             emoji: p.emoji,
             xp: p.xp || null,
+            risky: !!p.risky,
         },
     ];
 }
@@ -318,7 +327,7 @@ async function createPicked() {
                 chore_type: 'paid' as const,
                 icon_emoji: c.emoji.trim() || undefined,
                 value_cents: c.xp && c.xp > 0 ? Math.round(c.xp) : 0,
-                is_risky: isRisky.value,
+                is_risky: c.risky,
                 eligible_kid_ids: effectiveEligible(eligible.value),
             },
         });
@@ -345,7 +354,7 @@ async function createChore() {
     }
     // §3b: a risky chore aimed at a young kid needs a soft confirmation first.
     const young = youngAffected(
-        isRisky.value,
+        isBatch ? picked.value.some((c) => c.risky) : isRisky.value,
         choreType.value,
         assignedKid.value,
         eligible.value,
@@ -681,6 +690,20 @@ onUnmounted(() => {
                             <span class="xp-unit">XP</span>
                             <button
                                 type="button"
+                                class="notes-toggle risk-toggle"
+                                :aria-pressed="c.risky"
+                                :aria-label="`Risky: ${c.title}`"
+                                title="Risky — warn before a young kid gets it"
+                                @click="
+                                    updatePicked(c.questTitle, {
+                                        risky: !c.risky,
+                                    })
+                                "
+                            >
+                                ⚠️
+                            </button>
+                            <button
+                                type="button"
                                 class="notes-toggle"
                                 :aria-label="`Remove ${c.title}`"
                                 title="Remove"
@@ -740,7 +763,7 @@ onUnmounted(() => {
                             <span>{{ k.display_name }}</span>
                         </label>
                     </div>
-                    <label v-if="hasPaidDraft" class="check-field">
+                    <label v-if="isCustom" class="check-field">
                         <input v-model="isRisky" type="checkbox" />
                         <span
                             >⚠️ Risky — warn before making it available to a
@@ -859,13 +882,13 @@ onUnmounted(() => {
                     <span class="risky-q">
                         ⚠️
                         {{
-                            picked.length > 1
+                            riskyPickCount > 1
                                 ? 'These chores are'
                                 : 'This chore is'
                         }}
                         marked risky, and {{ riskyPrompt }} may be under
                         {{ RISKY_AGE }}. Make
-                        {{ picked.length > 1 ? 'them' : 'it' }} available
+                        {{ riskyPickCount > 1 ? 'them' : 'it' }} available
                         anyway?
                     </span>
                     <div class="risky-btns">
@@ -1380,6 +1403,10 @@ form {
     padding: 0.5rem 0.75rem;
     border-radius: var(--radius-md, 0.75rem);
     background: var(--color-brand-subtle, #efe7ff);
+}
+.risk-toggle[aria-pressed='false'] {
+    opacity: 0.35;
+    filter: grayscale(1);
 }
 .picked {
     list-style: none;

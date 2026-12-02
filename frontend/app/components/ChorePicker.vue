@@ -12,6 +12,7 @@ export interface ChorePreset {
     plain: string; // plain name — for search + a subtitle hint
     emoji: string;
     xp: number;
+    risky?: boolean; // pre-ticks the §3b risky warning (e.g. oven cleaner)
 }
 
 const props = defineProps<{ selected: string[] }>();
@@ -87,6 +88,61 @@ const COMMON: ChorePreset[] = [
         xp: 50,
     },
     {
+        title: 'Give the bed-beast fresh armor',
+        plain: 'Change the bed sheets',
+        emoji: '🛏️',
+        xp: 30,
+    },
+    {
+        title: 'Hunt the runaway dishes',
+        plain: 'Hunt for dishes (bring stray dishes to the sink)',
+        emoji: '🔍',
+        xp: 20,
+    },
+    {
+        title: 'Purge the zap-box',
+        plain: 'Clean the microwave',
+        emoji: '⚡',
+        xp: 25,
+    },
+    {
+        title: "Scrub the dragon's furnace",
+        plain: 'Clean the oven',
+        emoji: '🔥',
+        xp: 60,
+        risky: true,
+    },
+    {
+        title: 'Clear out the ice cavern',
+        plain: 'Clean the fridge (inside)',
+        emoji: '🧊',
+        xp: 50,
+    },
+    {
+        title: 'Polish the ice fortress walls',
+        plain: 'Clean the fridge (outside)',
+        emoji: '✨',
+        xp: 20,
+    },
+    {
+        title: "Scrub the dish-catapult's insides",
+        plain: 'Clean the dishwasher (inside)',
+        emoji: '🫧',
+        xp: 35,
+    },
+    {
+        title: "Shine the dish-catapult's armor",
+        plain: 'Clean the dishwasher (outside)',
+        emoji: '🍽️',
+        xp: 15,
+    },
+    {
+        title: 'Restore the royal cushions',
+        plain: 'Clean the couch cushions',
+        emoji: '🛋️',
+        xp: 30,
+    },
+    {
         title: 'Set the feasting table',
         plain: 'Set the table',
         emoji: '🍴',
@@ -105,10 +161,16 @@ const COMMON: ChorePreset[] = [
         xp: 15,
     },
     {
-        title: 'Walk the hound on patrol',
-        plain: 'Walk the dog',
+        title: 'Lead the hound pack on patrol',
+        plain: 'Walk the dogs',
         emoji: '🐕',
         xp: 40,
+    },
+    {
+        title: "Clear the cat's treasure pits",
+        plain: 'Clean the litter boxes',
+        emoji: '🐈',
+        xp: 30,
     },
     {
         title: 'Conquer the laundry mountain',
@@ -151,6 +213,42 @@ const COMMON: ChorePreset[] = [
         plain: 'Clean the windows',
         emoji: '🪟',
         xp: 40,
+    },
+    {
+        title: 'Scour the castle ledges',
+        plain: 'Clean the window sills',
+        emoji: '🪟',
+        xp: 25,
+    },
+    {
+        title: "Sweep the dragon's lair",
+        plain: 'Sweep the garage floor',
+        emoji: '🧹',
+        xp: 40,
+    },
+    {
+        title: 'Clear the frozen sky-deck',
+        plain: 'Shovel the deck',
+        emoji: '❄️',
+        xp: 40,
+    },
+    {
+        title: 'Dig out the castle gate',
+        plain: 'Shovel the porch',
+        emoji: '☃️',
+        xp: 30,
+    },
+    {
+        title: 'Plow the chariot path',
+        plain: 'Shovel the driveway',
+        emoji: '🌨️',
+        xp: 80,
+    },
+    {
+        title: 'Clear the snowbound trail',
+        plain: 'Shovel the sidewalk',
+        emoji: '🥾',
+        xp: 50,
     },
     {
         title: 'Organize the toy armory',
@@ -251,7 +349,10 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', onDocPointer));
                         <span class="e">{{ c.emoji }}</span>
                         <span class="t">
                             <span class="quest">{{ c.title }}</span>
-                            <span class="plain">{{ c.plain }}</span>
+                            <span class="plain"
+                                >{{ c.plain
+                                }}{{ c.risky ? ' · ⚠️ risky' : '' }}</span
+                            >
                         </span>
                         <span class="x">{{ c.xp }} XP</span>
                     </button>
