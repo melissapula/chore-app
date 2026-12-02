@@ -63,13 +63,18 @@ Two chore flows share one instance table but use different state sets:
 - **Paid:** `OPEN → CLAIMED → IN_PROGRESS → SUBMITTED → APPROVED` (claim/race + timers)
 - **Required:** `ASSIGNED → SUBMITTED → CONFIRMED`, or `→ MISSED` at the due date
 
-### Hosting note — shared Supabase project, `chore` schema
+### Hosting note — own Supabase project, `chore` schema
 
-To stay on Supabase's free tier (2-project cap), this app does **not** get its own
-Supabase project. It lives inside the existing **Frula (`fsbo-platform`)** project —
-which is empty (no signups) — inside a dedicated **`chore` schema**, fully isolated
-from Frula's `public` tables. Auth (`auth.users`) is shared project-wide, which is
-fine since Frula has no users.
+The app has its own Supabase project, **`chore-app`** (ref `zprcjssywblfejexqnnx`),
+in the **MFP Studios** organization on the free plan. Until 2026-12 it shared the
+Frula project, which is why the tables live in a dedicated **`chore` schema** rather
+than `public`. The schema name stayed when the app moved, so the code didn't change.
+
+The CLI must be logged in (`npx supabase@2 login`) as the account that owns the MFP
+Studios org, or `link`, `db push` and type generation can't see the project.
+
+The free plan pauses a project after about a week with no activity and has no real
+backups. Upgrade the org to Pro before the app goes public.
 
 Consequences to remember:
 
@@ -80,9 +85,8 @@ Consequences to remember:
 - **One-time manual step:** after applying the migrations, expose the schema —
   Supabase Dashboard → Project **Settings → Data API → Exposed schemas** → add
   `chore`. (Older docs said Settings → API; the dashboard moved it under Data API.)
-  Without this, PostgREST returns 404 for `chore.*` tables.
-- All `chore` objects (tables, enums, helper fns) are namespaced, so there's zero
-  collision risk with Frula.
+  Without this, PostgREST rejects every `chore.*` request (HTTP 406, `PGRST106`
+  "Invalid schema: chore").
 
 ---
 
@@ -264,7 +268,7 @@ The gate is computed **live** (no end-of-week cron yet): per kid, count their
   (vue-tsc) checks Supabase queries against `frontend/app/types/database.types.ts`,
   the path `@nuxtjs/supabase` reads. Without that file the client is typed
   `Database = unknown` and every table becomes `never`. After applying a migration, run
-  `npx supabase@2 gen types typescript --project-id wolvaszkxkuapcjypthq --schema chore > frontend/app/types/database.types.ts`
+  `npx supabase@2 gen types typescript --project-id zprcjssywblfejexqnnx --schema chore > frontend/app/types/database.types.ts`
   (needs `npx supabase@2 login` once, in a real terminal) and commit it with the migration.
 - **Pre-commit hook (husky + lint-staged).** On commit, `.husky/pre-commit` runs
   lint-staged inside `backend/` and `frontend/` separately (monorepo — each uses

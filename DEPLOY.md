@@ -7,7 +7,7 @@ The app is three pieces. One is already live:
 
 | Piece                | Where it runs                        | Status                          |
 | -------------------- | ------------------------------------ | ------------------------------- |
-| **Database + Auth**  | Supabase (shared Frula project)      | ✅ already live (migrations applied, `chore` schema exposed) |
+| **Database + Auth**  | Supabase (`chore-app` project)       | ✅ already live (migrations applied, `chore` schema exposed) |
 | **Backend API + cron** | **Render (free)** for testing, or **Railway** (always-on) for real | set up in Part A |
 | **Frontend PWA**     | **Vercel** (free tier)               | set up in Part B                |
 
@@ -49,14 +49,14 @@ Supabase auth know the real URLs.
 You already have these in `backend/.env` and `frontend/.env` locally. You'll paste
 the same values into Railway/Vercel (never commit `.env`). Have them handy:
 
-- `SUPABASE_URL` — the Frula project URL (`https://<ref>.supabase.co`)
+- `SUPABASE_URL` — the project URL (`https://<ref>.supabase.co`)
 - `SUPABASE_ANON_KEY` (frontend calls this `SUPABASE_KEY`) — the anon/public key
 - `SUPABASE_SERVICE_ROLE_KEY` — **secret**, backend only
 - `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` — for web push
   (if you never set these up, push just no-ops; you can add them later)
 
-Find the Supabase keys in the Supabase dashboard → your Frula project →
-**Settings → API**.
+Find the Supabase keys in the Supabase dashboard → the `chore-app` project →
+**Settings → API Keys**.
 
 **Which branch ships?** All the current work is on `chorequest-onboarding-and-chores`.
 Simplest clean setup: merge it to `main` and let both hosts deploy from `main`.
@@ -69,7 +69,7 @@ The **same env vars** apply to either backend host below:
 | --------------------------- | ------------------------------------------------------------ |
 | `NODE_ENV`                  | `production`                                                  |
 | `TZ`                        | your family's time zone, e.g. `America/Chicago` — hosts default to UTC, which makes "end of day" due dates and pay weeks land hours early |
-| `SUPABASE_URL`              | your Frula project URL                                        |
+| `SUPABASE_URL`              | your Supabase project URL                                     |
 | `SUPABASE_ANON_KEY`         | your anon key                                                 |
 | `SUPABASE_SERVICE_ROLE_KEY` | your service-role key (secret)                                |
 | `VAPID_PUBLIC_KEY`          | your VAPID public key (optional)                              |
@@ -154,7 +154,7 @@ becomes your `API_BASE` in Part B.
 
    | Variable                         | Value                                                        |
    | -------------------------------- | ------------------------------------------------------------ |
-   | `SUPABASE_URL`                   | your Frula project URL                                       |
+   | `SUPABASE_URL`                   | your Supabase project URL                                    |
    | `SUPABASE_KEY`                   | your anon key (same value as the backend's ANON)             |
    | `API_BASE`                       | your backend URL from Part A (Render or Railway)             |
    | `NUXT_PUBLIC_TURNSTILE_SITE_KEY` | required while CAPTCHA is on (see "Turn on sign-in CAPTCHA") |
@@ -176,7 +176,7 @@ Now that both URLs exist, connect them:
    no trailing slash). The host redeploys automatically. The backend now boots
    cleanly and allows CORS from your site.
 
-2. **Supabase → Frula project → Authentication → URL Configuration:**
+2. **Supabase → `chore-app` project → Authentication → URL Configuration:**
    - **Site URL:** your Vercel URL.
    - **Redirect URLs:** add `https://chorequest.vercel.app/**`
      (this lets parent email-confirmation links redirect back to `/confirm`).
@@ -216,9 +216,8 @@ nobody in the family can log in. Stop at the first step that fails.
    under the login form, and a parent log in and a kid log in both still work.
    In desktop dev tools, the Auth `token?grant_type=password` request body
    carries `gotrue_meta_security.captcha_token`.
-4. **Supabase → Frula project → Authentication → Attack Protection:** enable
-   CAPTCHA, provider **Turnstile**, paste the **secret**. This is project wide
-   (Frula's Auth too).
+4. **Supabase → `chore-app` project → Authentication → Attack Protection:** enable
+   CAPTCHA, provider **Turnstile**, paste the **secret**.
 5. **Smoke test right away, on a phone:** parent log in, kid log in, and a
    throwaway parent sign-up (delete that user afterwards). Then confirm adding a
    kid on `/family` still works (that uses the admin API, which CAPTCHA doesn't

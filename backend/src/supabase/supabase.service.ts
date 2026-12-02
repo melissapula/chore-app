@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
-/** App tables live here, isolated inside the shared Frula Supabase project. */
+/** App tables live in this schema of the app's Supabase project. */
 const CHORE_SCHEMA = 'chore';
 
 /**
@@ -43,7 +43,7 @@ export class SupabaseService {
                 this.serviceRoleKey,
                 {
                     auth: { autoRefreshToken: false, persistSession: false },
-                    // App tables live in the `chore` schema (shared Frula project).
+                    // App tables live in the `chore` schema.
                     db: { schema: CHORE_SCHEMA },
                 },
             );
