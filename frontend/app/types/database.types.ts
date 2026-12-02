@@ -10,7 +10,7 @@ export type Database = {
     // Allows to automatically instantiate createClient with right options
     // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
     __InternalSupabase: {
-        PostgrestVersion: '14.5';
+        PostgrestVersion: '17.1';
     };
     chore: {
         Tables: {
@@ -35,6 +35,7 @@ export type Database = {
                     submitted_at: string | null;
                     value_cents_snapshot: number;
                 };
+                ComputedFields: never;
                 Insert: {
                     approved_at?: string | null;
                     approved_by?: string | null;
@@ -127,6 +128,7 @@ export type Database = {
                     suggested_xp: number | null;
                     title: string;
                 };
+                ComputedFields: never;
                 Insert: {
                     chore_id?: string | null;
                     created_at?: string;
@@ -207,6 +209,7 @@ export type Database = {
                     title: string;
                     value_cents: number;
                 };
+                ComputedFields: never;
                 Insert: {
                     active?: boolean;
                     assigned_kid_id?: string | null;
@@ -278,6 +281,7 @@ export type Database = {
                     join_code_expires_at: string | null;
                     name: string;
                 };
+                ComputedFields: never;
                 Insert: {
                     created_at?: string;
                     default_finish_timer_mins?: number;
@@ -310,6 +314,7 @@ export type Database = {
                     quest_id: string | null;
                     reason: Database['chore']['Enums']['ledger_reason'];
                 };
+                ComputedFields: never;
                 Insert: {
                     chore_instance_id?: string | null;
                     created_at?: string;
@@ -373,6 +378,7 @@ export type Database = {
                     id: string;
                     recipient_id: string | null;
                 };
+                ComputedFields: never;
                 Insert: {
                     author_id: string;
                     body: string;
@@ -432,6 +438,7 @@ export type Database = {
                     p256dh: string;
                     user_id: string;
                 };
+                ComputedFields: never;
                 Insert: {
                     auth: string;
                     created_at?: string;
@@ -483,6 +490,7 @@ export type Database = {
                     target_xp: number;
                     title: string;
                 };
+                ComputedFields: never;
                 Insert: {
                     created_at?: string;
                     deadline?: string | null;
@@ -542,6 +550,7 @@ export type Database = {
                     role: Database['chore']['Enums']['user_role'];
                     username: string | null;
                 };
+                ComputedFields: never;
                 Insert: {
                     avatar_emoji?: string | null;
                     avatar_url?: string | null;
@@ -588,6 +597,7 @@ export type Database = {
                     status: Database['chore']['Enums']['gate_status'];
                     week_start: string;
                 };
+                ComputedFields: never;
                 Insert: {
                     created_at?: string;
                     decided_at?: string | null;
@@ -643,9 +653,15 @@ export type Database = {
             [_ in never]: never;
         };
         Functions: {
-            app_household_id: { Args: never; Returns: string };
-            app_is_parent: { Args: never; Returns: boolean };
-            app_role: { Args: never; Returns: string };
+            app_household_id: {
+                Args: Record<PropertyKey, never>;
+                Returns: string;
+            };
+            app_is_parent: {
+                Args: Record<PropertyKey, never>;
+                Returns: boolean;
+            };
+            app_role: { Args: Record<PropertyKey, never>; Returns: string };
             approve_paid_instance: {
                 Args: { p_instance_id: string };
                 Returns: {
@@ -773,7 +789,10 @@ export type Database = {
                     isSetofReturn: false;
                 };
             };
-            regenerate_join_code: { Args: never; Returns: string };
+            regenerate_join_code: {
+                Args: Record<PropertyKey, never>;
+                Returns: string;
+            };
             start_guild_quest: {
                 Args: {
                     p_reward: string;
