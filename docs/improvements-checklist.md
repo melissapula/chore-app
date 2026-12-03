@@ -19,18 +19,18 @@ with `SPEC.md` updated in the same PR.
 
 ## #5 Add new chores with game-style names
 
-- [ ] Clean window sills
-- [ ] Change bed sheets
-- [ ] Clean microwave
-- [ ] Clean oven
-- [ ] Clean fridge: inside / outside
-- [ ] Clean dishwasher: inside / outside
-- [ ] Hunt for dishes (collect dishes from every room and bring them to the sink)
-- [ ] Clean couch cushions
-- [ ] Shovel snow: deck / porch / driveway / sidewalk
-- [ ] Sweep garage floor
-- [ ] Walk the dogs
-- [ ] Clean litter boxes
+- [x] Clean window sills
+- [x] Change bed sheets
+- [x] Clean microwave
+- [x] Clean oven
+- [x] Clean fridge: inside / outside
+- [x] Clean dishwasher: inside / outside
+- [x] Hunt for dishes (collect dishes from every room and bring them to the sink)
+- [x] Clean couch cushions
+- [x] Shovel snow: deck / porch / driveway / sidewalk
+- [x] Sweep garage floor
+- [x] Walk the dogs
+- [x] Clean litter boxes
 - [x] **Decided:** separate chores, each with its own XP
 - [x] **Decided:** "Walk the dogs" replaces the old "Walk the dog" preset
 - [x] **Decided:** paid picker only for now (#1 merges the lists); oven pre-ticks risky
@@ -56,7 +56,8 @@ with `SPEC.md` updated in the same PR.
 - [x] Show the schedule on the chore card ("🔁 every other Sat")
 - [x] Update SPEC, add pgTAP + e2e tests, regenerate DB types
 - [x] **Decided:** every 1-4 weeks; the start date's Monday-to-Sunday week is the first "on" week
-- [ ] Apply migration 0024 to the live project after the PR merges (turns on `pg_cron`)
+- [x] Apply migration 0024 to the live project after the PR merges (turns on `pg_cron`)
+      (applied 2026-12-02; live history lists 0001-0025)
 
 ## #3 Chore reminders set by parents
 
