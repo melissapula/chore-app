@@ -121,20 +121,22 @@ export class ChoresService {
     }
 
     /**
-     * end-of-day / end-of-week due date for a required instance (SPEC §3a).
-     * No timezone is stored yet, so this uses the server clock — set the `TZ`
-     * env var to the family's zone in production (hosts default to UTC).
-     * Revisit with a per-household timezone for multiple families.
+     * end-of-day / end-of-week due date for a required instance (SPEC §3a), in
+     * the household's time zone. The database computes it (required_due_date(),
+     * migration 0027) so it is the same instant spawn_recurring() writes.
      */
-    private dueDateFor(dueType: 'end_of_day' | 'end_of_week'): string {
-        const d = new Date();
-        if (dueType === 'end_of_week') {
-            // End of the upcoming Sunday (week ends Sunday). 0 = Sunday.
-            const daysUntilSunday = (7 - d.getDay()) % 7;
-            d.setDate(d.getDate() + daysUntilSunday);
+    private async dueDateFor(
+        db: ReturnType<SupabaseService['userClient']>,
+        dueType: 'end_of_day' | 'end_of_week',
+    ): Promise<string> {
+        const { data, error } = (await db.rpc('required_due_date', {
+            p_due_type: dueType,
+        })) as DbResult<string | null>;
+        if (error) throw new BadRequestException(error.message);
+        if (!data) {
+            throw new BadRequestException('Could not work out the due date');
         }
-        d.setHours(23, 59, 59, 999);
-        return d.toISOString();
+        return data;
     }
 
     /**
@@ -192,7 +194,8 @@ export class ChoresService {
                 ...base,
                 state: 'ASSIGNED',
                 assigned_to: template.assigned_kid_id,
-                due_date: this.dueDateFor(
+                due_date: await this.dueDateFor(
+                    db,
                     template.due_type as 'end_of_day' | 'end_of_week',
                 ),
             };
