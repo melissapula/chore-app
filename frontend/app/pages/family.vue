@@ -581,20 +581,22 @@ onMounted(async () => {
                             <strong>{{ m.display_name }}</strong>
                             <span v-if="m.id === uid" class="uname">you</span>
                         </span>
-                        <button
-                            v-if="m.id === uid"
-                            class="edit-btn"
-                            aria-label="Edit your profile"
-                            title="Edit"
-                            @click="
-                                editParentId === m.id
-                                    ? cancelEditParent()
-                                    : startEditParent(m)
-                            "
-                        >
-                            ✏️
-                        </button>
-                        <span class="role-badge">parent</span>
+                        <span class="actions">
+                            <button
+                                v-if="m.id === uid"
+                                class="edit-btn"
+                                aria-label="Edit your profile"
+                                title="Edit"
+                                @click="
+                                    editParentId === m.id
+                                        ? cancelEditParent()
+                                        : startEditParent(m)
+                                "
+                            >
+                                ✏️
+                            </button>
+                            <span class="role-badge">parent</span>
+                        </span>
                     </div>
 
                     <!-- Edit your own name + avatar -->
@@ -673,31 +675,33 @@ onMounted(async () => {
                             <strong>{{ m.display_name }}</strong>
                             <span class="uname">@{{ m.username }}</span>
                         </span>
-                        <span class="kid-xp"
-                            >⭐ {{ xpByKid[m.id] || 0 }} XP</span
-                        >
-                        <button
-                            class="edit-btn"
-                            aria-label="Edit kid"
-                            title="Edit"
-                            @click="
-                                editKidId === m.id
-                                    ? cancelEditKid()
-                                    : startEditKid(m)
-                            "
-                        >
-                            ✏️
-                        </button>
-                        <mfp-button
-                            variant="ghost"
-                            @click="
-                                adjustingId === m.id
-                                    ? cancelAdjust()
-                                    : startAdjust(m.id)
-                            "
-                        >
-                            {{ adjustingId === m.id ? 'Close' : 'Adjust' }}
-                        </mfp-button>
+                        <span class="actions">
+                            <span class="kid-xp"
+                                >⭐ {{ xpByKid[m.id] || 0 }} XP</span
+                            >
+                            <button
+                                class="edit-btn"
+                                aria-label="Edit kid"
+                                title="Edit"
+                                @click="
+                                    editKidId === m.id
+                                        ? cancelEditKid()
+                                        : startEditKid(m)
+                                "
+                            >
+                                ✏️
+                            </button>
+                            <mfp-button
+                                variant="ghost"
+                                @click="
+                                    adjustingId === m.id
+                                        ? cancelAdjust()
+                                        : startAdjust(m.id)
+                                "
+                            >
+                                {{ adjustingId === m.id ? 'Close' : 'Adjust' }}
+                            </mfp-button>
+                        </span>
                     </div>
 
                     <!-- Inline edit: name / login / avatar -->
@@ -1006,18 +1010,30 @@ form {
     flex-direction: column;
     gap: 0.5rem;
 }
+/* A row wraps when it can't fit: on a phone the .actions group (XP, edit,
+   Adjust) drops to its own line, right-aligned, instead of pushing past the
+   card edge. */
 .item {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    /* Tight gap: the kid row packs avatar + name + XP + edit + Adjust, which
-       must stay on one line at 360px-wide phones. */
     gap: 0.5rem;
     padding: 0.5rem;
     border-radius: var(--radius-md, 0.75rem);
     background: var(--color-surface-muted, #f5f3f7);
 }
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-left: auto;
+}
 .grow {
-    flex: 1;
+    flex: 1 1 9rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
     display: flex;
     flex-direction: column;
     line-height: 1.2;
@@ -1094,8 +1110,10 @@ form {
     border-radius: var(--radius-md, 0.75rem);
     background: var(--color-brand-subtle, #efe7ff);
 }
+/* Wraps so the note drops under the amount on a phone instead of overflowing. */
 .adjuster-row {
     display: flex;
+    flex-wrap: wrap;
     gap: 0.6rem;
 }
 .redeem-row {
@@ -1120,7 +1138,8 @@ form {
     flex: none;
 }
 .note-in {
-    flex: 1;
+    flex: 1 1 10rem;
+    min-width: 0;
 }
 .role-badge {
     font-size: 0.75rem;
