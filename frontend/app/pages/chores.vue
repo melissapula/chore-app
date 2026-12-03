@@ -892,27 +892,31 @@ onUnmounted(() => {
                                 🔁 {{ describeRepeat(c.recurrence_config) }}
                             </span>
                         </span>
-                        <button
-                            class="notes-toggle"
-                            aria-label="Edit chore"
-                            title="Edit"
-                            @click="
-                                editId === c.id ? cancelEdit() : startEdit(c)
-                            "
-                        >
-                            ✏️
-                        </button>
-                        <mfp-button
-                            variant="secondary"
-                            :disabled="busyId === c.id"
-                            @click="addToPool(c.id)"
-                        >
-                            {{
-                                c.chore_type === 'paid'
-                                    ? 'Add to pool'
-                                    : 'Assign'
-                            }}
-                        </mfp-button>
+                        <span class="actions">
+                            <button
+                                class="notes-toggle"
+                                aria-label="Edit chore"
+                                title="Edit"
+                                @click="
+                                    editId === c.id
+                                        ? cancelEdit()
+                                        : startEdit(c)
+                                "
+                            >
+                                ✏️
+                            </button>
+                            <mfp-button
+                                variant="secondary"
+                                :disabled="busyId === c.id"
+                                @click="addToPool(c.id)"
+                            >
+                                {{
+                                    c.chore_type === 'paid'
+                                        ? 'Add to pool'
+                                        : 'Assign'
+                                }}
+                            </mfp-button>
+                        </span>
                     </div>
 
                     <!-- Inline edit -->
@@ -1171,69 +1175,74 @@ onUnmounted(() => {
                                 >{{ i.value_cents_snapshot }} XP</span
                             >
                         </span>
-                        <span class="badge" :class="`s-${i.state}`">
-                            {{ STATE_LABEL[i.state] || i.state }}
-                        </span>
+                        <span class="actions">
+                            <span class="badge" :class="`s-${i.state}`">
+                                {{ STATE_LABEL[i.state] || i.state }}
+                            </span>
 
-                        <!-- Paid: approve / release -->
-                        <template v-if="i.chores?.chore_type !== 'required'">
+                            <!-- Paid: approve / release -->
+                            <template
+                                v-if="i.chores?.chore_type !== 'required'"
+                            >
+                                <mfp-button
+                                    v-if="i.state === 'SUBMITTED'"
+                                    variant="primary"
+                                    :disabled="busyId === i.id"
+                                    @click="act(i.id, 'approve')"
+                                >
+                                    Approve
+                                </mfp-button>
+                                <mfp-button
+                                    v-if="
+                                        [
+                                            'CLAIMED',
+                                            'IN_PROGRESS',
+                                            'SUBMITTED',
+                                        ].includes(i.state)
+                                    "
+                                    variant="ghost"
+                                    :disabled="busyId === i.id"
+                                    @click="act(i.id, 'release')"
+                                >
+                                    {{
+                                        i.state === 'SUBMITTED'
+                                            ? 'Send back'
+                                            : 'Release'
+                                    }}
+                                </mfp-button>
+                            </template>
+
+                            <!-- Required: confirm -->
                             <mfp-button
-                                v-if="i.state === 'SUBMITTED'"
+                                v-else-if="i.state === 'SUBMITTED'"
                                 variant="primary"
                                 :disabled="busyId === i.id"
-                                @click="act(i.id, 'approve')"
+                                @click="act(i.id, 'confirm')"
                             >
-                                Approve
+                                Confirm
                             </mfp-button>
-                            <mfp-button
-                                v-if="
-                                    [
-                                        'CLAIMED',
-                                        'IN_PROGRESS',
-                                        'SUBMITTED',
-                                    ].includes(i.state)
+
+                            <button
+                                class="notes-toggle"
+                                :aria-label="'Notes'"
+                                @click="
+                                    openNotes = openNotes === i.id ? null : i.id
                                 "
-                                variant="ghost"
-                                :disabled="busyId === i.id"
-                                @click="act(i.id, 'release')"
                             >
-                                {{
-                                    i.state === 'SUBMITTED'
-                                        ? 'Send back'
-                                        : 'Release'
-                                }}
-                            </mfp-button>
-                        </template>
-
-                        <!-- Required: confirm -->
-                        <mfp-button
-                            v-else-if="i.state === 'SUBMITTED'"
-                            variant="primary"
-                            :disabled="busyId === i.id"
-                            @click="act(i.id, 'confirm')"
-                        >
-                            Confirm
-                        </mfp-button>
-
-                        <button
-                            class="notes-toggle"
-                            :aria-label="'Notes'"
-                            @click="
-                                openNotes = openNotes === i.id ? null : i.id
-                            "
-                        >
-                            💬
-                        </button>
-                        <button
-                            class="notes-toggle"
-                            aria-label="Remove from pool"
-                            title="Remove from pool"
-                            @click="
-                                removingId = removingId === i.id ? null : i.id
-                            "
-                        >
-                            🗑️
-                        </button>
+                                💬
+                            </button>
+                            <button
+                                class="notes-toggle"
+                                aria-label="Remove from pool"
+                                title="Remove from pool"
+                                @click="
+                                    removingId =
+                                        removingId === i.id ? null : i.id
+                                "
+                            >
+                                🗑️
+                            </button>
+                        </span>
                     </div>
 
                     <!-- Confirm removing this instance from the pool -->
@@ -1444,13 +1453,24 @@ form {
     display: flex;
     gap: 0.5rem;
 }
+/* A row wraps when it can't fit: on a phone the .actions group drops to its own
+   line, right-aligned, instead of pushing past the card edge. */
 .item {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.75rem;
     padding: 0.5rem;
     border-radius: var(--radius-md, 0.75rem);
     background: var(--color-surface-muted, #f5f3f7);
+}
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-left: auto;
 }
 .notes-toggle {
     border: none;
@@ -1532,7 +1552,9 @@ form {
     font-size: 1.5rem;
 }
 .grow {
-    flex: 1;
+    flex: 1 1 9rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
     display: flex;
     flex-direction: column;
     line-height: 1.2;
