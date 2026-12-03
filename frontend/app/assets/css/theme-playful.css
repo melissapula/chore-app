@@ -93,6 +93,16 @@
     justify-content: center;
 }
 
+/*
+ * <mfp-button>'s default (md) size is --size-control-md, 40px in the base
+ * tokens. Custom properties inherit into the shadow root, so raising the token
+ * on the host lifts every mfp-button to 44px without touching avatars, inputs
+ * or selects, which read the same token.
+ */
+mfp-button {
+    --size-control-md: 44px;
+}
+
 .tab {
     min-height: 44px;
     display: inline-flex;
