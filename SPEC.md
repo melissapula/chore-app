@@ -44,7 +44,7 @@ A multi-tenant family chore tracker reskinned as a light RPG. Kids earn **XP** f
 
 **States:**
 
-- `OPEN` — any eligible kid can claim.
+- `OPEN` — any eligible kid can claim. Parents can't, even when the chore is open to all (`claim_instance`, migration 0025).
 - `CLAIMED` — one kid holds it. **Start-timer** runs (default 24h). Expires → back to `OPEN`: from that moment it can't be started and is claimable again (enforced in the claim/start RPCs, not just by the sweep).
 - `IN_PROGRESS` — kid tapped "started." **Finish-timer** runs (default 2h). Expires → **parent notified to decide** (your choice): extend, release, or approve anyway.
 - `SUBMITTED` — kid says done; awaiting parent.

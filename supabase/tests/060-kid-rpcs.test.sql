@@ -195,14 +195,14 @@ select throws_ok($$ select chore.mark_done_instance(tests.id_of('req_a')) $$,
   'P0001', 'instance is SUBMITTED, expected ASSIGNED', 'mark done: cannot mark done twice');
 
 -- A parent calling the kid RPCs ----------------------------------------------
--- Pins today's behavior, not a design decision: claim_instance checks household,
--- type, state and eligibility but not role, so a parent can claim an
--- unrestricted paid chore. mark_done_instance is bound to the assignee, so a
--- parent can't mark a kid's chore done.
+-- claim_instance refuses any non-kid caller (0025), even on an unrestricted
+-- paid chore. mark_done_instance is bound to the assignee, so a parent can't
+-- mark a kid's chore done.
 select tests.act_as(tests.id_of('parent_a'));
 
-select lives_ok($$ select chore.claim_instance(tests.id_of('inst_a2')) $$,
-  'today: claim_instance has no role check, so a parent can claim');
+select throws_ok($$ select chore.claim_instance(tests.id_of('inst_a2')) $$,
+  'P0001', 'only a kid can claim a chore',
+  'a parent cannot claim an unrestricted paid chore');
 select throws_ok($$ select chore.mark_done_instance(tests.id_of('req_a2')) $$,
   'P0001', 'this chore is assigned to someone else',
   'a parent cannot mark a kid''s required chore done');
