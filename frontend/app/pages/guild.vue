@@ -294,8 +294,10 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-/* Categorical palette (dataviz skill) — fixed hue order, one per kid. Both
-   modes are selected; dark is the same hues stepped for the dark surface. */
+/* Categorical palette (dataviz skill) — fixed hue order, one per kid. Light
+   only: the app theme has no dark mode, so the chart must not follow the OS
+   into one (a dark track on a light card). Add dark values back alongside an
+   app-level dark theme. */
 .viz-root {
     --s1: #2a78d6;
     --s2: #eb6834;
@@ -306,30 +308,6 @@ onMounted(async () => {
     --s7: #4a3aa7;
     --s8: #e34948;
     --track: #f0edf7;
-}
-@media (prefers-color-scheme: dark) {
-    :root:where(:not([data-theme='light'])) .viz-root {
-        --s1: #3987e5;
-        --s2: #d95926;
-        --s3: #199e70;
-        --s4: #c98500;
-        --s5: #d55181;
-        --s6: #008300;
-        --s7: #9085e9;
-        --s8: #e66767;
-        --track: #2c2c2a;
-    }
-}
-:root[data-theme='dark'] .viz-root {
-    --s1: #3987e5;
-    --s2: #d95926;
-    --s3: #199e70;
-    --s4: #c98500;
-    --s5: #d55181;
-    --s6: #008300;
-    --s7: #9085e9;
-    --s8: #e66767;
-    --track: #2c2c2a;
 }
 .wrap {
     max-width: 32rem;
