@@ -896,7 +896,8 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-/* dataviz categorical palette for the guild chart (light + dark). */
+/* dataviz categorical palette for the guild chart. Light only, to match the
+   light-only app theme (see guild.vue for why). */
 .viz-root {
     --s1: #2a78d6;
     --s2: #eb6834;
@@ -907,30 +908,6 @@ onUnmounted(() => {
     --s7: #4a3aa7;
     --s8: #e34948;
     --track: #f0edf7;
-}
-@media (prefers-color-scheme: dark) {
-    :root:where(:not([data-theme='light'])) .viz-root {
-        --s1: #3987e5;
-        --s2: #d95926;
-        --s3: #199e70;
-        --s4: #c98500;
-        --s5: #d55181;
-        --s6: #008300;
-        --s7: #9085e9;
-        --s8: #e66767;
-        --track: #2c2c2a;
-    }
-}
-:root[data-theme='dark'] .viz-root {
-    --s1: #3987e5;
-    --s2: #d95926;
-    --s3: #199e70;
-    --s4: #c98500;
-    --s5: #d55181;
-    --s6: #008300;
-    --s7: #9085e9;
-    --s8: #e66767;
-    --track: #2c2c2a;
 }
 .muted {
     color: var(--color-text-muted);
