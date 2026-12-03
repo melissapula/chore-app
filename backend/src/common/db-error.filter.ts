@@ -21,6 +21,23 @@ import type { Request, Response } from 'express';
 const DB_LEAK =
     /violates|constraint|row-level security|duplicate key|invalid input syntax|does not exist|permission denied|null value in column|foreign key|violates not-null/i;
 
+interface ExposedClientError extends Error {
+    status: number;
+    expose: true;
+}
+
+/** An http-errors 4xx (what body-parser throws) that is marked safe to expose. */
+function isExposedClientError(e: unknown): e is ExposedClientError {
+    if (!(e instanceof Error)) return false;
+    const { status, expose } = e as Partial<ExposedClientError>;
+    return (
+        expose === true &&
+        typeof status === 'number' &&
+        status >= 400 &&
+        status < 500
+    );
+}
+
 @Catch()
 export class DbErrorFilter implements ExceptionFilter {
     private readonly logger = new Logger('DbErrorFilter');
@@ -61,6 +78,11 @@ export class DbErrorFilter implements ExceptionFilter {
                 // Our own message (validation, state checks, auth) — safe.
                 message = raw;
             }
+        } else if (isExposedClientError(exception)) {
+            // body-parser's http-errors (e.g. 413 over the json limit) flag
+            // their status + message as safe to show the client.
+            status = exception.status;
+            message = exception.message;
         } else {
             // Unexpected — log everything, tell the client nothing specific.
             this.logger.error(
