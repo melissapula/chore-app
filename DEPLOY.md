@@ -75,6 +75,7 @@ The **same env vars** apply to either backend host below:
 | `VAPID_PUBLIC_KEY`          | your VAPID public key (optional)                              |
 | `VAPID_PRIVATE_KEY`         | your VAPID private key (optional, secret)                    |
 | `VAPID_SUBJECT`             | `mailto:you@example.com` (optional)                          |
+| `REMINDER_DISPATCH_SECRET`  | a long random string (optional, secret) — turns on chore reminders; see "Turn on chore reminders" |
 | `FRONTEND_ORIGIN`           | a **placeholder** for now, e.g. `https://placeholder.vercel.app` — you'll swap in the real Vercel URL in Part C |
 
 > Don't set `PORT` — both hosts inject it automatically and the app reads it.
@@ -238,6 +239,49 @@ CAPTCHA is off).
 
 ---
 
+## Turn on chore reminders (one time)
+
+Parents set reminders on `/reminders`. Every minute `pg_cron` checks inside the
+database whether one is due, and only then calls the backend's
+`POST /reminders/dispatch` (which also wakes a sleeping Render backend). That call
+needs the backend's URL and a shared secret, stored in **Supabase Vault**. Until
+both are set, reminders save but never send.
+
+1. **Apply migration 0026** (`npx supabase@2 db push`). It turns on the `pg_net`
+   extension and schedules the `chore-reminder-dispatch` job.
+2. **Make a secret:** `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
+3. **Backend host → Environment:** set `REMINDER_DISPATCH_SECRET` to it. Until it's
+   set the endpoint answers 404.
+4. **Supabase → `chore-app` project → SQL Editor**, with your backend URL and the
+   same secret:
+
+   ```sql
+   select vault.create_secret('https://chorequest-1wbd.onrender.com', 'chore_backend_url');
+   select vault.create_secret('<the secret>', 'chore_reminder_secret');
+   ```
+
+5. **Check the `VAPID_*` keys are set on the backend host.** Without them no push
+   of any kind goes out, reminders included.
+6. **Test it:** make a reminder for a kid with an open chore, a couple of minutes
+   ahead, on a phone that has notifications on. Then in the SQL Editor:
+
+   ```sql
+   select id, status_code, error_msg, created
+     from net._http_response order by created desc limit 5;
+   ```
+
+   `200` = the backend got the ping. `401` = the two secrets differ. `404` =
+   `REMINDER_DISPATCH_SECRET` isn't set on the host. A timeout = the backend took
+   over 60s to wake.
+
+**Moved the backend?** Update the URL:
+`select vault.update_secret((select id from vault.secrets where name = 'chore_backend_url'), 'https://new-url');`
+
+> iPhones get web push only from the app added to the Home Screen (iOS 16.4+), with
+> notifications turned on there.
+
+---
+
 ## When you're ready to go always-on
 
 Two options once testing is done and you want the timer sweep running for real:
@@ -275,6 +319,10 @@ Both hosts redeploy automatically on every push to the deploy branch:
   the backend was asleep and is waking. Go always-on to remove it.
 - **Backend won't start** → check `NODE_ENV=production` and `FRONTEND_ORIGIN` are
   both set; the app intentionally refuses to boot without them.
+- **Reminders never arrive** → see "Turn on chore reminders" step 6. Also check
+  the kid enabled notifications (`/reminders` warns about kids with no push), and
+  that the reminder's time hasn't passed by more than 30 minutes (it's then
+  skipped for the day).
 - **Timers never auto-resolve** (stuck claims, overdue chores not going MISSED) →
   the per-minute sweep isn't running: expected on Render Free. Use the parent
   **Release** button meanwhile, or go always-on / `pg_cron`.
