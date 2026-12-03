@@ -4,7 +4,7 @@
 begin;
 \ir helpers/setup.psql
 
-select plan(15);
+select plan(17);
 
 select is_empty(
   $$ select c.relname from pg_catalog.pg_class c
@@ -15,8 +15,9 @@ select is_empty(
 
 select tables_are('chore', array[
   'households', 'users', 'chores', 'chore_instances', 'ledger_entries',
-  'weekly_gates', 'notes', 'push_subscriptions', 'quests', 'chore_requests'
-], 'chore has exactly the ten known tables');
+  'weekly_gates', 'notes', 'push_subscriptions', 'quests', 'chore_requests',
+  'reminders', 'reminder_kids'
+], 'chore has exactly the twelve known tables');
 
 select policies_are('chore', 'households',
   array['households_select', 'households_update'],
@@ -63,6 +64,15 @@ select policies_are('chore', 'chore_requests',
   array['chore_requests_select', 'chore_requests_insert_kid',
         'chore_requests_resolve_parent'],
   'chore_requests policies');
+
+-- Parents only; kids get no access at all (0026).
+select policies_are('chore', 'reminders',
+  array['reminders_parent_all'],
+  'reminders policies');
+
+select policies_are('chore', 'reminder_kids',
+  array['reminder_kids_parent_all'],
+  'reminder_kids policies');
 
 -- The names above could be reused for a looser rule, so pin the commands too.
 select is_empty(
