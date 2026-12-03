@@ -129,6 +129,16 @@ describe('paid chore loop (e2e)', () => {
         ]);
     });
 
+    it('does not let a parent claim a paid chore', async () => {
+        const instanceId = await spawnPaidChore('Rake the leaves');
+
+        // 403 from claim_instance()'s role check (migration 0025).
+        await http()
+            .post(`/chore-instances/${instanceId}/claim`)
+            .set('Authorization', asParent())
+            .expect(403);
+    });
+
     it('does not let a kid approve their own chore', async () => {
         const instanceId = await spawnPaidChore('Sweep the porch');
         await kidSubmits(instanceId);

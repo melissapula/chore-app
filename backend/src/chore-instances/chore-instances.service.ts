@@ -39,7 +39,7 @@ export class ChoreInstancesService {
             throw new NotFoundException(message);
         }
         if (
-            /another household|not a household member|not available to you|assigned to someone else|only the kid/i.test(
+            /another household|not a household member|not available to you|assigned to someone else|only the kid|only a kid/i.test(
                 message,
             )
         ) {
