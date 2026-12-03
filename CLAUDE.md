@@ -263,7 +263,10 @@ The gate is computed **live** (no end-of-week cron yet): per kid, count their
   (`.notes-toggle` / `.edit-btn`) + nav `.tab`s get topped up to 44px by a global
   rule in `theme-playful.css` (it only sets min-size/display/alignment, so it
   layers on scoped styles without `!important` — keep control class names in sync
-  there). Mobile/PWA `<meta>` (theme-color, apple-*) lives in `nuxt.config` `app.head`.
+  there). `<mfp-button>` gets its 44px from the same file by raising
+  `--size-control-md` on the host element only (the base token is 40px, and
+  avatars, inputs and selects read it too). Mobile/PWA `<meta>` (theme-color,
+  apple-*) lives in `nuxt.config` `app.head`.
 - **Regenerate the frontend DB types after every migration.** `npm run typecheck`
   (vue-tsc) checks Supabase queries against `frontend/app/types/database.types.ts`,
   the path `@nuxtjs/supabase` reads. Without that file the client is typed
