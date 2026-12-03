@@ -61,12 +61,13 @@ with `SPEC.md` updated in the same PR.
 
 ## #3 Chore reminders set by parents
 
-- [ ] Parent picks the kid(s), days, time, and an optional message
-- [ ] Scheduled job sends a web push at that time in the household's timezone
-- [ ] **Decide:** remind no matter what, or only when chores are still open
-      (recommended: only when open)
-- [ ] Handle a kid who hasn't enabled notifications (show it to the parent)
-- [ ] New table + RLS + pgTAP tests
+- [x] Parent picks the kid(s), days, time, and an optional message
+- [x] Scheduled job sends a web push at that time in the household's timezone
+- [x] **Decided:** only when chores are still open (2026-12-03)
+- [x] Handle a kid who hasn't enabled notifications (show it to the parent)
+- [x] New table + RLS + pgTAP tests
+- [ ] Apply migration 0026 to the live project after the PR merges, then the one-time
+      Vault + `REMINDER_DISPATCH_SECRET` step in `DEPLOY.md` (turns on `pg_net`)
 
 ## #2 Progress report (parents and kids)
 

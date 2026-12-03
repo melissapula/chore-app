@@ -329,6 +329,43 @@ On **approve**, the parent is dropped into the normal create-chore form pre-fill
 
 ---
 
+## 4f. Chore reminders (parent-set)
+
+A parent sets a reminder on `/reminders`: which kids, which weekdays, a local time between **5:00 AM and 10:00 PM**, and an optional message (up to 120 characters). They can edit, pause, resume and delete it. At that time each chosen kid who **still has something open** gets one web push: the message (or "You still have quests to finish today."), then what's left ("2 left: Make bed, Feed cat"; past three titles, "and N more"). A kid with nothing open gets nothing.
+
+**Open, for a kid:** a required instance `ASSIGNED` to them, or a paid instance they hold in `CLAIMED` (start timer not lapsed) or `IN_PROGRESS`.
+
+**Timing.** The time and weekdays are in the household's time zone (`households.timezone`). A reminder goes out from its time up to **30 minutes** after it; later than that, it's skipped for the day. The 5:00-10:00 PM limit keeps that window inside one local day. Each reminder runs **at most once per local day**, whether or not anyone had something open. Changing a reminder's time or weekdays clears that day's stamp (a `BEFORE UPDATE` trigger), so a reminder that already ran and is moved later the same day still runs at its new time. Editing only the message, or pausing and resuming, keeps the stamp.
+
+**How it fires.** The push must be signed with the VAPID private key, which only the backend holds, and the backend may be asleep (Render free tier). So `pg_cron` runs `ping_reminder_dispatch()` every minute inside the database (migration 0026). It does nothing unless a reminder is due; when one is, it POSTs (`pg_net`) to the backend's `POST /reminders/dispatch` with a shared secret, which also wakes the backend. The backend calls `claim_due_reminders()`, which stamps every due reminder's `last_run_on` in the same `UPDATE` that selects it (so two overlapping pings can't double-send) and returns one row per kid with something open. The backend URL and secret live in Supabase Vault; without them the ping does nothing, so the local stack and CI never send.
+
+**No-push warning.** A kid with no push subscription on any device can't get a reminder. The form and each reminder card name those kids, from `kid_push_status()`, a parent-only function scoped to the caller's household (parents can't read kids' `push_subscriptions` rows under RLS).
+
+### reminders
+
+| column       | type        | notes                                                            |
+| ------------ | ----------- | ---------------------------------------------------------------- |
+| id           | uuid pk     |                                                                  |
+| household_id | uuid fk     |                                                                  |
+| created_by   | uuid null   | the parent who made it                                           |
+| days         | int[]       | 1-7 weekdays, 0 = Sunday (as in §3's schedule)                   |
+| remind_at    | time        | local time, 05:00-22:00                                          |
+| message      | text null   | 1-120 chars; null = the default line                             |
+| active       | bool        | false = paused                                                   |
+| last_run_on  | date null   | the local date it was last handled (sent, or found nothing open) |
+| created_at   | timestamptz |                                                                  |
+
+### reminder_kids
+
+| column      | type    | notes                                                                |
+| ----------- | ------- | -------------------------------------------------------------------- |
+| reminder_id | uuid fk | primary key with `kid_id`; deleting the reminder deletes its rows    |
+| kid_id      | uuid fk | a trigger rejects anyone who isn't a kid in the reminder's household |
+
+Only parents of the household can read or change either table (RLS). The `/reminders` page writes to them directly through PostgREST.
+
+---
+
 ## 5. The quest engines
 
 ### Weekly bundle engine (subset-sum, family scale)
@@ -355,13 +392,13 @@ At a couple dozen chores this is computationally trivial — a simple generator,
 ## 6. Realtime & notifications
 
 - **Supabase Realtime** pushes instance state changes to every phone. Kid claims a chore → it vanishes from siblings' screens live. Solves the "no one else could grab it" sync problem for free.
-- **Web Push** (works in an installed PWA) for: claim expired, chore approved (+50 XP), new note, quest redeemable, guild-quest milestone, a kid's new chore request (to the parent) and its resolution (to the kid), parent-decision-needed on an expired finish-timer. A subscription's `endpoint` must be an https URL on a known browser push service (FCM, Mozilla, Apple, WNS) — enforced by the API and by a DB `CHECK` (migration 0020), since the server POSTs to that URL.
+- **Web Push** (works in an installed PWA) for: claim expired, chore approved (+50 XP), new note, quest redeemable, guild-quest milestone, a kid's new chore request (to the parent) and its resolution (to the kid), parent-decision-needed on an expired finish-timer, and **parent-set chore reminders** to kids who still have something open (§4f). A subscription's `endpoint` must be an https URL on a known browser push service (FCM, Mozilla, Apple, WNS) — enforced by the API and by a DB `CHECK` (migration 0020), since the server POSTs to that URL.
 
 ---
 
 ## 7. Roles & permissions (RLS)
 
-- **Parent:** create/edit chores, **archive/unarchive a chore template** (soft-retire — an archived template leaves the working list and can't be spawned, but is restorable), set timer defaults + per-chore overrides, spawn instances and **remove a live instance from the pool**, approve/reject/release, adjust balances, view all kids' goals, settle payouts. **Adds, edits, and deletes kids**, **edits their own profile**, and **invites co-parents** to the household. Also gets a **household-status view** (each kid's level, quest progress, and guild-quest contribution at a glance).
+- **Parent:** create/edit chores, **archive/unarchive a chore template** (soft-retire — an archived template leaves the working list and can't be spawned, but is restorable), set timer defaults + per-chore overrides, spawn instances and **remove a live instance from the pool**, approve/reject/release, adjust balances, view all kids' goals, settle payouts. **Adds, edits, and deletes kids**, **edits their own profile**, and **invites co-parents** to the household. **Sets chore reminders** for their kids (§4f). Also gets a **household-status view** (each kid's level, quest progress, and guild-quest contribution at a glance).
 - **Kid:** claim / start / submit, leave & read notes, set own goals, allocate own balance, **request a chore**. Sees only their own balance + household chore pool, on a **tabbed dashboard** (Main Quest = required, Side Quest = accepted + up-for-grabs paid, Guild Quest = the shared goal + contribution chart).
 - Enforced with Supabase Row Level Security keyed on `household_id` and `role`. The pgTAP suite in `supabase/tests/` proves these rules against a local stack.
 
@@ -378,7 +415,7 @@ Because every user (parent, kid, co-parent) gets a real auth user, RLS (keyed on
 - **Chore-instance writes are locked down.** RLS allows only **parents** to `UPDATE` `chore_instances` directly (that covers `approve`/`confirm`/`release`, run on the parent's JWT). Every **kid transition** (`claim`/`start`/`submit`/`mark-done`) goes through a `SECURITY DEFINER` RPC that locks the row, re-authorizes the caller, validates the current state, and writes the stored deadlines — so a kid can't PATCH an instance directly to inflate `value_cents_snapshot`, self-confirm a required chore, or steal a sibling's claim.
 - **No direct `users` inserts.** There is no insert policy on `users` (migration 0019 dropped `users_insert_self`, which let a caller pick their own role and household). Rows are created only by the onboarding RPCs and the service-role kid path below.
 
-The other RLS-bypassing paths are minimal and sanctioned: creating/editing/deleting a kid runs with the **service role** (`POST/PATCH/DELETE /kids`, which re-checks household + role), the cron timer sweep runs as the service role, and the onboarding RPCs (`bootstrap_household`, `join_household`) are `SECURITY DEFINER` because the caller has no `users` row yet. Every `SECURITY DEFINER` function re-authorizes `auth.uid()` internally. Everything else goes through the caller's JWT.
+The other RLS-bypassing paths are minimal and sanctioned: creating/editing/deleting a kid runs with the **service role** (`POST/PATCH/DELETE /kids`, which re-checks household + role), the cron timer sweep runs as the service role, the reminder dispatch (`POST /reminders/dispatch`, guarded by a shared secret instead of a user JWT) claims due reminders as the service role, and the onboarding RPCs (`bootstrap_household`, `join_household`) are `SECURITY DEFINER` because the caller has no `users` row yet. Every `SECURITY DEFINER` function re-authorizes `auth.uid()` internally. Everything else goes through the caller's JWT.
 
 ---
 

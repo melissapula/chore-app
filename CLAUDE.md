@@ -189,6 +189,14 @@ chore-app/
       → **Family** (`/family`): **edit/delete a kid** (`PATCH`/`DELETE /kids/:id`,
       service role — delete cascades via `auth.users`), and a parent **edits their
       own profile** (name/avatar straight to `chore.users` under RLS `id = auth.uid()`).
+      → **Reminders** (`/reminders`, parent; migration 0026, `backend/src/reminders/`):
+      kids + weekdays + a 05:00-22:00 local time + optional message, CRUD straight to
+      PostgREST under RLS (`reminders`, `reminder_kids`). pg_cron runs
+      `ping_reminder_dispatch()` every minute; only when one is due does it POST (pg_net)
+      to `/reminders/dispatch`, which wakes the backend to `claim_due_reminders()` and
+      push each kid who still has open chores. 30-minute late window, once per local day.
+      Needs the Vault secrets + `REMINDER_DISPATCH_SECRET` (`DEPLOY.md`); without them
+      nothing sends. The form warns about kids with no push (`kid_push_status()`).
 - [ ] **10. Polish → Capacitor wrap → store compliance (COPPA, parental gate, privacy).**
 
 > Ship 1–7 to our own family first. Validate the mechanic before paying the store tax.
@@ -217,6 +225,7 @@ household + role). The caller must have a `chore.users` row — call the
 | `POST /chore-instances/:id/release` | parent  | CLAIMED/IN_PROGRESS/SUBMITTED → OPEN             |
 | `POST /chore-instances/:id/mark-done` | kid   | ASSIGNED → SUBMITTED (required; the assigned kid) |
 | `POST /chore-instances/:id/confirm` | parent  | SUBMITTED → CONFIRMED (required; no ledger)      |
+| `POST /reminders/dispatch`          | pg_cron | No JWT: `x-reminder-secret` must match `REMINDER_DISPATCH_SECRET` (404 if unset). Claims due reminders (service role) and pushes kids with open chores. |
 
 `POST /chores/:id/instances` spawns a **paid** instance (→ OPEN) or, for a
 required template, an **ASSIGNED** instance to its kid with a `due_date` from

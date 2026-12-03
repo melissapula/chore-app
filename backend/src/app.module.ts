@@ -9,6 +9,7 @@ import { KidsModule } from './kids/kids.module';
 import { WeeklyGatesModule } from './weekly-gates/weekly-gates.module';
 import { PushModule } from './push/push.module';
 import { GuildModule } from './guild/guild.module';
+import { RemindersModule } from './reminders/reminders.module';
 
 @Module({
     imports: [
@@ -22,6 +23,7 @@ import { GuildModule } from './guild/guild.module';
         WeeklyGatesModule,
         PushModule,
         GuildModule,
+        RemindersModule,
     ],
 })
 export class AppModule {}

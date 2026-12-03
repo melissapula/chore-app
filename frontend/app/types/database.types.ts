@@ -544,6 +544,89 @@ export type Database = {
                     },
                 ];
             };
+            reminder_kids: {
+                Row: {
+                    kid_id: string;
+                    reminder_id: string;
+                };
+                ComputedFields: never;
+                Insert: {
+                    kid_id: string;
+                    reminder_id: string;
+                };
+                Update: {
+                    kid_id?: string;
+                    reminder_id?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: 'reminder_kids_kid_id_fkey';
+                        columns: ['kid_id'];
+                        isOneToOne: false;
+                        referencedRelation: 'users';
+                        referencedColumns: ['id'];
+                    },
+                    {
+                        foreignKeyName: 'reminder_kids_reminder_id_fkey';
+                        columns: ['reminder_id'];
+                        isOneToOne: false;
+                        referencedRelation: 'reminders';
+                        referencedColumns: ['id'];
+                    },
+                ];
+            };
+            reminders: {
+                Row: {
+                    active: boolean;
+                    created_at: string;
+                    created_by: string | null;
+                    days: number[];
+                    household_id: string;
+                    id: string;
+                    last_run_on: string | null;
+                    message: string | null;
+                    remind_at: string;
+                };
+                ComputedFields: never;
+                Insert: {
+                    active?: boolean;
+                    created_at?: string;
+                    created_by?: string | null;
+                    days: number[];
+                    household_id: string;
+                    id?: string;
+                    last_run_on?: string | null;
+                    message?: string | null;
+                    remind_at: string;
+                };
+                Update: {
+                    active?: boolean;
+                    created_at?: string;
+                    created_by?: string | null;
+                    days?: number[];
+                    household_id?: string;
+                    id?: string;
+                    last_run_on?: string | null;
+                    message?: string | null;
+                    remind_at?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: 'reminders_created_by_fkey';
+                        columns: ['created_by'];
+                        isOneToOne: false;
+                        referencedRelation: 'users';
+                        referencedColumns: ['id'];
+                    },
+                    {
+                        foreignKeyName: 'reminders_household_id_fkey';
+                        columns: ['household_id'];
+                        isOneToOne: false;
+                        referencedRelation: 'households';
+                        referencedColumns: ['id'];
+                    },
+                ];
+            };
             users: {
                 Row: {
                     avatar_emoji: string | null;
@@ -706,6 +789,14 @@ export type Database = {
                 };
                 Returns: string;
             };
+            claim_due_reminders: {
+                Args: { p_now?: string };
+                Returns: {
+                    kid_id: string;
+                    message: string;
+                    open_titles: string[];
+                }[];
+            };
             claim_instance: {
                 Args: { p_instance_id: string };
                 Returns: {
@@ -744,6 +835,13 @@ export type Database = {
                 };
                 Returns: string;
             };
+            kid_push_status: {
+                Args: Record<PropertyKey, never>;
+                Returns: {
+                    has_push: boolean;
+                    kid_id: string;
+                }[];
+            };
             mark_done_instance: {
                 Args: { p_instance_id: string };
                 Returns: {
@@ -774,6 +872,10 @@ export type Database = {
                     isSetofReturn: false;
                 };
             };
+            ping_reminder_dispatch: {
+                Args: { p_now?: string };
+                Returns: number;
+            };
             redeem_quest: {
                 Args: { p_quest_id: string };
                 Returns: {
@@ -802,6 +904,17 @@ export type Database = {
                 Args: Record<PropertyKey, never>;
                 Returns: string;
             };
+            reminder_in_window: {
+                Args: {
+                    p_days: number[];
+                    p_last_run_on: string;
+                    p_now: string;
+                    p_remind_at: string;
+                    p_timezone: string;
+                };
+                Returns: boolean;
+            };
+            reminders_due: { Args: { p_now?: string }; Returns: boolean };
             spawn_recurring: { Args: { p_now?: string }; Returns: number };
             start_guild_quest: {
                 Args: {
