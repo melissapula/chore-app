@@ -214,6 +214,9 @@ onMounted(async () => {
                 <NuxtLink to="/requests">
                     <mfp-button variant="secondary">💬 Chore ideas</mfp-button>
                 </NuxtLink>
+                <NuxtLink to="/reminders">
+                    <mfp-button variant="secondary">🔔 Reminders</mfp-button>
+                </NuxtLink>
             </div>
             <template v-else>
                 <KidDashboard :uid="profile.id" />

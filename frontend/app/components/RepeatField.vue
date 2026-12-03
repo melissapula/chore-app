@@ -4,9 +4,6 @@
 // No days ticked = a one-time chore. v-model is a RepeatState; every change
 // emits a new object.
 import {
-    DAY_LONG,
-    DAY_ORDER,
-    DAY_SHORT,
     MAX_EVERY_WEEKS,
     describeRepeat,
     type RepeatState,
@@ -29,14 +26,8 @@ function everyLabel(n: number): string {
     return `Every ${n} weeks`;
 }
 
-function toggleDay(day: number) {
-    const { days } = model.value;
-    model.value = {
-        ...model.value,
-        days: days.includes(day)
-            ? days.filter((d) => d !== day)
-            : [...days, day],
-    };
+function setDays(days: number[]) {
+    model.value = { ...model.value, days };
 }
 
 function setEvery(e: Event) {
@@ -61,20 +52,7 @@ function setStart(e: Event) {
             Leave every day off for a one-time chore. It shows up on its days
             automatically.
         </p>
-        <div class="days">
-            <button
-                v-for="d in DAY_ORDER"
-                :key="d"
-                type="button"
-                class="day"
-                :class="{ on: model.days.includes(d) }"
-                :aria-pressed="model.days.includes(d)"
-                :aria-label="DAY_LONG[d]"
-                @click="toggleDay(d)"
-            >
-                {{ DAY_SHORT[d] }}
-            </button>
-        </div>
+        <DayPicker :model-value="model.days" @update:model-value="setDays" />
 
         <template v-if="model.days.length">
             <label class="field" :for="`${id}-every`">
@@ -150,35 +128,6 @@ function setStart(e: Event) {
 }
 .small {
     font-size: 0.85rem;
-}
-/* Wraps to two rows on a 360px phone rather than shrink below 44px. */
-.days {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.35rem;
-}
-.day {
-    min-width: 44px;
-    min-height: 44px;
-    padding: 0 0.4rem;
-    border: 2px solid var(--color-surface-muted, #e6e0f5);
-    border-radius: var(--radius-md, 0.75rem);
-    background: var(--color-surface, #fff);
-    color: var(--color-text-default);
-    font: inherit;
-    font-size: 0.85rem;
-    font-weight: 700;
-    cursor: pointer;
-}
-/* Same look as the page's active .tab. */
-.day.on {
-    border-color: var(--color-brand-primary, #6c4ce0);
-    background: var(--color-brand-subtle, #efe7ff);
-    color: var(--color-brand-primary, #6c4ce0);
-}
-.day:focus-visible {
-    outline: 3px solid var(--color-brand-primary, #6c4ce0);
-    outline-offset: 2px;
 }
 .summary {
     margin: 0;
