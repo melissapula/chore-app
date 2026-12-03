@@ -21,7 +21,8 @@
 -- At most once per reminder per day: claim_due_reminders() stamps last_run_on
 -- with the local date in the same UPDATE that picks the due rows. Two
 -- overlapping dispatches serialize on the row lock, and the second finds the
--- stamp and skips the row.
+-- stamp and skips the row. Editing the time or weekdays clears the stamp, so
+-- the new schedule can run the same day.
 --
 -- The backend URL and the secret live in Vault (chore_backend_url,
 -- chore_reminder_secret), set once by hand in prod (DEPLOY.md). Without them the
@@ -56,6 +57,27 @@ create table chore.reminders (
   created_at   timestamptz not null default now()
 );
 create index reminders_household_idx on chore.reminders (household_id);
+
+-- Changing a reminder's time or weekdays makes it a new schedule, so forget
+-- that it already ran today. Without this, moving a 07:00 reminder that has run
+-- to 19:00 the same day would skip tonight. Days compare as sets, so a reorder
+-- alone doesn't count. Pausing or editing only the message keeps the stamp.
+create or replace function chore.reminders_reset_last_run()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+  if new.remind_at is distinct from old.remind_at
+     or not (new.days <@ old.days and old.days <@ new.days) then
+    new.last_run_on := null;
+  end if;
+  return new;
+end;
+$$;
+
+create trigger reminders_reset_last_run
+  before update of remind_at, days on chore.reminders
+  for each row execute function chore.reminders_reset_last_run();
+
+revoke execute on function chore.reminders_reset_last_run() from public, anon, authenticated, service_role;
 
 -- ---------------------------------------------------------------------------
 -- reminder_kids — which kids a reminder is for.

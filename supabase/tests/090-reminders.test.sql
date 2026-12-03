@@ -6,7 +6,7 @@
 begin;
 \ir helpers/setup.psql
 
-select plan(66);
+select plan(72);
 select tests.seed();
 
 -- Fixtures, as postgres. House A (America/Chicago):
@@ -191,6 +191,38 @@ select results_eq(
   $$ select kid_id, message, open_titles from chore.claim_due_reminders('2026-11-04 15:05:00+00') $$,
   $$ values (tests.id_of('kid_a2'), 'Bedtime chores!'::text, array['Make bed']) $$,
   'claim: Wednesday is a new day; only the kid with something open is reminded');
+
+-- Editing after it ran (rem_a is stamped 2026-11-04) -----------------------------
+update chore.reminders set message = 'Chores!' where id = tests.id_of('rem_a');
+select is(
+  (select last_run_on from chore.reminders where id = tests.id_of('rem_a')),
+  '2026-11-04'::date,
+  'edit: changing only the message keeps today''s stamp');
+update chore.reminders set active = false where id = tests.id_of('rem_a');
+update chore.reminders set active = true where id = tests.id_of('rem_a');
+select is(
+  (select last_run_on from chore.reminders where id = tests.id_of('rem_a')),
+  '2026-11-04'::date,
+  'edit: pausing and resuming keeps today''s stamp');
+update chore.reminders set days = '{3,1}', remind_at = '09:00' where id = tests.id_of('rem_a');
+select is(
+  (select last_run_on from chore.reminders where id = tests.id_of('rem_a')),
+  '2026-11-04'::date,
+  'edit: resaving the same days in another order and the same time keeps the stamp');
+
+update chore.reminders set remind_at = '10:00' where id = tests.id_of('rem_a');
+select is(
+  (select last_run_on from chore.reminders where id = tests.id_of('rem_a')), null,
+  'edit: moving the time clears the stamp');
+select results_eq(
+  $$ select kid_id, message, open_titles from chore.claim_due_reminders('2026-11-04 16:05:00+00') $$,
+  $$ values (tests.id_of('kid_a2'), 'Chores!'::text, array['Make bed']) $$,
+  'edit: a reminder moved later the same day runs again at its new time');
+
+update chore.reminders set days = '{1,3,5}' where id = tests.id_of('rem_a');
+select is(
+  (select last_run_on from chore.reminders where id = tests.id_of('rem_a')), null,
+  'edit: changing the weekdays clears the stamp');
 
 -- RLS: parents ---------------------------------------------------------------------
 select tests.act_as(tests.id_of('parent_a'));
