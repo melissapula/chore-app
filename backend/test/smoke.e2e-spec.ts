@@ -2,6 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import type { App } from 'supertest/types';
 import {
+    adminClient,
     bootApp,
     cleanup,
     createParent,
@@ -16,6 +17,7 @@ interface IdRow {
 describe('backend smoke (e2e)', () => {
     let app: INestApplication<App> | undefined;
     let parent: TestParent | undefined;
+    const kidIds: string[] = [];
 
     beforeAll(async () => {
         app = await bootApp();
@@ -23,7 +25,8 @@ describe('backend smoke (e2e)', () => {
     });
 
     afterAll(async () => {
-        if (parent) await cleanup([parent.householdId], [parent.userId]);
+        if (parent)
+            await cleanup([parent.householdId], [parent.userId, ...kidIds]);
         await app?.close();
     });
 
@@ -73,6 +76,48 @@ describe('backend smoke (e2e)', () => {
             (row) => row.id === instanceId,
         );
         expect(listed?.state).toBe('OPEN');
+    });
+
+    it('makes a hand-spawned required chore due at the end of the household day', async () => {
+        if (!parent) throw new Error('parent was not created');
+        // UTC+14: its date differs from the UTC date for most of the day, so a
+        // due date taken from the server's clock would land on the wrong day.
+        const zone = 'Pacific/Kiritimati';
+        const { error: tzErr } = await adminClient()
+            .from('households')
+            .update({ timezone: zone })
+            .eq('id', parent.householdId);
+        if (tzErr) throw new Error(`timezone update: ${tzErr.message}`);
+
+        const username = `due_${uniqueTag()}`;
+        const kid = await http()
+            .post('/kids')
+            .set('Authorization', asParent())
+            .send({ display_name: username, username, pin: '123456' })
+            .expect(201);
+        kidIds.push((kid.body as IdRow).id);
+
+        const chore = await http()
+            .post('/chores')
+            .set('Authorization', asParent())
+            .send({
+                title: 'Make bed',
+                chore_type: 'required',
+                assigned_kid_id: (kid.body as IdRow).id,
+                due_type: 'end_of_day',
+            })
+            .expect(201);
+        const spawned = await http()
+            .post(`/chores/${(chore.body as IdRow).id}/instances`)
+            .set('Authorization', asParent())
+            .expect(201);
+
+        // sv-SE formats as "YYYY-MM-DD HH:mm:ss".
+        const inZone = (d: Date) =>
+            d.toLocaleString('sv-SE', { timeZone: zone, hour12: false });
+        const today = inZone(new Date()).slice(0, 10);
+        const due = new Date((spawned.body as { due_date: string }).due_date);
+        expect(inZone(due)).toBe(`${today} 23:59:59`);
     });
 
     it('strips unknown fields from a create payload', async () => {

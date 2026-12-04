@@ -93,7 +93,7 @@ Two categories of chore now exist, set by `chore_type`:
    └──────────┘
 ```
 
-No claim timer, no 24h/2h race — just a **due date** (`end_of_day` or `end_of_week`) and a status.
+No claim timer, no 24h/2h race — just a **due date** (`end_of_day` or `end_of_week`) and a status. The due date is 23:59:59.999 in the household's time zone (`households.timezone`) on the due day — the same instant whether the chore spawns on its schedule or a parent spawns it by hand (`required_due_date()`, migration 0027).
 
 **The pay gate.** A required chore can have `gates_pay = true`. At the end of each week, the app checks: did this kid complete all their pay-gating required chores?
 

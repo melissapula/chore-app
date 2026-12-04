@@ -112,7 +112,9 @@ mfp-button {
 
 /* The "← Dashboard" back link sits alone top-left — give it a tappable row. */
 .back a {
-    display: inline-block;
-    padding: 0.6rem 0.2rem;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 0.2rem;
     margin-left: -0.2rem;
 }

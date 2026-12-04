@@ -58,17 +58,15 @@ the same values into Railway/Vercel (never commit `.env`). Have them handy:
 Find the Supabase keys in the Supabase dashboard → the `chore-app` project →
 **Settings → API Keys**.
 
-**Which branch ships?** All the current work is on `chorequest-onboarding-and-chores`.
-Simplest clean setup: merge it to `main` and let both hosts deploy from `main`.
-Or, skip the merge and just point your backend host + Vercel at the
-`chorequest-onboarding-and-chores` branch. Either works — just be consistent.
+**Which branch ships?** `main`. Both hosts deploy from it, so merging a pull
+request to `main` deploys it.
 
 The **same env vars** apply to either backend host below:
 
 | Variable                    | Value                                                        |
 | --------------------------- | ------------------------------------------------------------ |
 | `NODE_ENV`                  | `production`                                                  |
-| `TZ`                        | your family's time zone, e.g. `America/Chicago` — hosts default to UTC, which makes "end of day" due dates and pay weeks land hours early |
+| `TZ`                        | your family's time zone, e.g. `America/Chicago` — hosts default to UTC, which makes pay weeks start and end hours early |
 | `SUPABASE_URL`              | your Supabase project URL                                     |
 | `SUPABASE_ANON_KEY`         | your anon key                                                 |
 | `SUPABASE_SERVICE_ROLE_KEY` | your service-role key (secret)                                |

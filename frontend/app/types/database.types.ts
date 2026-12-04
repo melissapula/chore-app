@@ -915,6 +915,10 @@ export type Database = {
                 Returns: boolean;
             };
             reminders_due: { Args: { p_now?: string }; Returns: boolean };
+            required_due_date: {
+                Args: { p_due_type: string; p_now?: string };
+                Returns: string;
+            };
             spawn_recurring: { Args: { p_now?: string }; Returns: number };
             start_guild_quest: {
                 Args: {
