@@ -21,11 +21,14 @@ export interface KidGate {
     decision: 'released' | 'held' | null;
 }
 
-interface WeekBounds {
-    weekStart: string; // YYYY-MM-DD (Monday)
-    startIso: string;
-    endIso: string;
+/** A pay week as pay_week() (migration 0028) returns it: starts_at <= t < ends_at. */
+interface PayWeek {
+    week_start: string; // YYYY-MM-DD (Monday)
+    starts_at: string;
+    ends_at: string;
 }
+
+const YMD = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
  * The weekly pay gate (SPEC §3a). Required chores marked `gates_pay` must be
@@ -42,38 +45,31 @@ interface WeekBounds {
 export class WeeklyGatesService {
     constructor(private readonly supabase: SupabaseService) {}
 
-    private pad(n: number): string {
-        return String(n).padStart(2, '0');
-    }
-
-    /** Monday-anchored week bounds for a date (default: now). Server clock — needs `TZ` set in production. */
-    private weekBounds(dateStr?: string): WeekBounds {
-        const base = dateStr ? new Date(`${dateStr}T12:00:00`) : new Date();
-        // A bad `week` param would otherwise NaN through to toISOString() → a 500.
-        if (Number.isNaN(base.getTime())) {
+    /**
+     * The Monday-to-Monday week containing a local date (default: today), in
+     * the household's time zone. The database computes it (pay_week(),
+     * migration 0028) so the server's own clock and TZ don't matter.
+     */
+    private async payWeek(
+        db: ReturnType<SupabaseService['userClient']>,
+        dateStr?: string,
+    ): Promise<PayWeek> {
+        if (dateStr !== undefined && !YMD.test(dateStr)) {
             throw new BadRequestException('Invalid week — use YYYY-MM-DD');
         }
-        const daysSinceMonday = (base.getDay() + 6) % 7; // 0=Sun..6=Sat → Mon=0
-        const start = new Date(base);
-        start.setDate(base.getDate() - daysSinceMonday);
-        start.setHours(0, 0, 0, 0);
-        const end = new Date(start);
-        end.setDate(start.getDate() + 6);
-        end.setHours(23, 59, 59, 999);
-        const weekStart = `${start.getFullYear()}-${this.pad(
-            start.getMonth() + 1,
-        )}-${this.pad(start.getDate())}`;
-        return {
-            weekStart,
-            startIso: start.toISOString(),
-            endIso: end.toISOString(),
-        };
+        const { data, error } = await db
+            .rpc('pay_week', { p_day: dateStr ?? null })
+            .maybeSingle<PayWeek>();
+        // Postgres rejects an impossible date like 2026-02-30 (22008).
+        if (error) throw new BadRequestException(error.message);
+        if (!data) throw new BadRequestException('Could not work out the week');
+        return data;
     }
 
     /** Assemble every kid's gate for a week (the parent-facing view). */
     async forWeek(user: AuthUser, dateStr?: string): Promise<KidGate[]> {
-        const bounds = this.weekBounds(dateStr);
         const db = this.supabase.userClient(user.accessToken);
+        const week = await this.payWeek(db, dateStr);
 
         const [kidsRes, instRes, ledRes, gatesRes] = await Promise.all([
             db.from('users').select('id, display_name').eq('role', 'kid'),
@@ -82,19 +78,19 @@ export class WeeklyGatesService {
                 .from('chore_instances')
                 .select('assigned_to, state')
                 .eq('gates_pay', true)
-                .gte('due_date', bounds.startIso)
-                .lte('due_date', bounds.endIso),
+                .gte('due_date', week.starts_at)
+                .lt('due_date', week.ends_at),
             // Paid earnings credited this week.
             db
                 .from('ledger_entries')
                 .select('kid_id, delta_cents')
                 .eq('reason', 'chore_approved')
-                .gte('created_at', bounds.startIso)
-                .lte('created_at', bounds.endIso),
+                .gte('created_at', week.starts_at)
+                .lt('created_at', week.ends_at),
             db
                 .from('weekly_gates')
                 .select('kid_id, status')
-                .eq('week_start', bounds.weekStart),
+                .eq('week_start', week.week_start),
         ]);
 
         for (const r of [kidsRes, instRes, ledRes, gatesRes]) {
@@ -141,7 +137,7 @@ export class WeeklyGatesService {
             return {
                 kid_id: k.id,
                 display_name: k.display_name,
-                week_start: bounds.weekStart,
+                week_start: week.week_start,
                 required_total,
                 required_done,
                 earned_cents,

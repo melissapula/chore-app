@@ -120,6 +120,48 @@ describe('backend smoke (e2e)', () => {
         expect(inZone(due)).toBe(`${today} 23:59:59`);
     });
 
+    it('puts the pay week on the household calendar, not the server clock', async () => {
+        if (!parent) throw new Error('parent was not created');
+        // UTC+14 again: for most of the day its date is a day ahead of UTC, so
+        // on Sunday (UTC) it is already next Monday there.
+        const zone = 'Pacific/Kiritimati';
+        const { error: tzErr } = await adminClient()
+            .from('households')
+            .update({ timezone: zone })
+            .eq('id', parent.householdId);
+        if (tzErr) throw new Error(`timezone update: ${tzErr.message}`);
+
+        const username = `gate_${uniqueTag()}`;
+        const kid = await http()
+            .post('/kids')
+            .set('Authorization', asParent())
+            .send({ display_name: username, username, pin: '123456' })
+            .expect(201);
+        kidIds.push((kid.body as IdRow).id);
+
+        const res = await http()
+            .get('/weekly-gates')
+            .set('Authorization', asParent())
+            .expect(200);
+
+        const today = new Date().toLocaleDateString('sv-SE', {
+            timeZone: zone,
+        });
+        const local = new Date(`${today}T00:00:00Z`);
+        local.setUTCDate(local.getUTCDate() - ((local.getUTCDay() + 6) % 7));
+        const monday = local.toISOString().slice(0, 10);
+        const gates = res.body as { week_start: string }[];
+        expect(gates.length).toBeGreaterThan(0);
+        expect(gates.every((g) => g.week_start === monday)).toBe(true);
+    });
+
+    it('rejects a malformed week', async () => {
+        await http()
+            .get('/weekly-gates?week=next-tuesday')
+            .set('Authorization', asParent())
+            .expect(400);
+    });
+
     it('strips unknown fields from a create payload', async () => {
         // Without the global ValidationPipe's whitelist, PostgREST would reject
         // the unknown column and this would be a 400.
