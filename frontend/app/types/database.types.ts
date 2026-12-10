@@ -872,6 +872,14 @@ export type Database = {
                     isSetofReturn: false;
                 };
             };
+            pay_week: {
+                Args: { p_day?: string; p_now?: string };
+                Returns: {
+                    ends_at: string;
+                    starts_at: string;
+                    week_start: string;
+                }[];
+            };
             ping_reminder_dispatch: {
                 Args: { p_now?: string };
                 Returns: number;

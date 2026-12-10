@@ -153,6 +153,44 @@ describe('backend smoke (e2e)', () => {
         const gates = res.body as { week_start: string }[];
         expect(gates.length).toBeGreaterThan(0);
         expect(gates.every((g) => g.week_start === monday)).toBe(true);
+
+        // Earnings at 00:30 on two Kiritimati Mondays, which are still Sunday
+        // in UTC. The first opens the week of Nov 2; the second opens the next
+        // week. A UTC week would count the second and miss the first.
+        const kidId = (kid.body as IdRow).id;
+        const { error: ledErr } = await adminClient()
+            .from('ledger_entries')
+            .insert([
+                {
+                    household_id: parent.householdId,
+                    kid_id: kidId,
+                    delta_cents: 100,
+                    reason: 'chore_approved',
+                    created_at: '2026-11-01T10:30:00Z',
+                },
+                {
+                    household_id: parent.householdId,
+                    kid_id: kidId,
+                    delta_cents: 7,
+                    reason: 'chore_approved',
+                    created_at: '2026-11-08T10:30:00Z',
+                },
+            ]);
+        if (ledErr) throw new Error(`ledger insert: ${ledErr.message}`);
+
+        const past = await http()
+            .get('/weekly-gates?week=2026-11-04')
+            .set('Authorization', asParent())
+            .expect(200);
+        const mine = (
+            past.body as {
+                kid_id: string;
+                week_start: string;
+                earned_cents: number;
+            }[]
+        ).find((g) => g.kid_id === kidId);
+        expect(mine?.week_start).toBe('2026-11-02');
+        expect(mine?.earned_cents).toBe(100);
     });
 
     it('rejects a malformed week', async () => {
