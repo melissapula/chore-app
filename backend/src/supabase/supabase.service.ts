@@ -9,8 +9,8 @@ const CHORE_SCHEMA = 'chore';
  * Two ways to talk to Supabase:
  *
  *  - serviceClient(): uses the service_role key and BYPASSES RLS. Only trusted
- *    server jobs may use it — the cron timer sweep and parent-creates-kid
- *    onboarding. Never hand it a value derived from a request body.
+ *    server jobs may use it — the reminder and timer dispatches and
+ *    parent-creates-kid onboarding. Never hand it a value derived from a request body.
  *
  *  - userClient(jwt): uses the anon key with the caller's access token, so all
  *    RLS policies apply as that user. This is the default for request handling.

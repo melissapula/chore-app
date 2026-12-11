@@ -22,7 +22,7 @@ chore-app/
 ├── CLAUDE.md                   # agent working rules
 ├── DEPLOY.md                   # going-live click-by-click
 ├── docs/BUILD-LOG.md           # this file
-├── backend/                    # NestJS API + cron timer sweep
+├── backend/                    # NestJS API
 ├── frontend/                   # Nuxt PWA
 └── supabase/
     ├── migrations/             # schema + RLS (run in order)
@@ -42,8 +42,11 @@ chore-app/
 - [x] **2. Paid chore state machine.** templates + instances + claim→start→submit→approve.
       → `backend/src/chores/` (templates + spawn) and `backend/src/chore-instances/`
       (the state machine). Auth via `SupabaseAuthGuard`. Atomic claim (compare-and-set) + atomic approve (`approve_paid_instance()` SQL fn, migration 0003).
-- [~] **3. Server-authoritative timers.** stored deadlines + per-minute cron sweep.
-  → sweep scaffolded in `backend/src/timers/`; revisit finish-timer parent-notify with step 7 push.
+- [x] **3. Server-authoritative timers.** stored deadlines + per-minute sweep.
+  → the sweep runs in `pg_cron` (migration 0030): `chore-timer-sweep` releases lapsed
+  claims and marks overdue required chores MISSED; `chore-timer-dispatch` pings
+  `POST /timers/dispatch` so the backend pushes "Timer expired" to parents (it replaced
+  the NestJS `@Cron` sweep, which slept with the backend on Render free).
 - [~] **4. Ledger + balances.** Earnings hit `ledger_entries` on approve
   (`approve_paid_instance()`, migration 0003). Balances are derived (sum of
   deltas): kid sees their **XP total + history** on `/board`; parent sees each
@@ -52,7 +55,7 @@ chore-app/
 - [x] **5. Required chores + weekly pay gate.** Lifecycle: create/assign a
       required chore (parent `/chores` Required tab → ASSIGNED with a due_date),
       kid marks done on `/board` (→ SUBMITTED), parent confirms (→ CONFIRMED); the
-      cron sweep marks overdue ASSIGNED → MISSED. Pay gate: parent `/pay` page
+      `pg_cron` sweep marks overdue ASSIGNED → MISSED. Pay gate: parent `/pay` page
       (per-kid week: earnings + required progress + Release/Hold), kid gate nudge
       on `/board`. Gate is computed live; only the release/hold decision persists.
       Follow-up (optional): an end-of-week cron to snapshot/finalize `weekly_gates`
@@ -150,10 +153,11 @@ household + role). The caller must have a `chore.users` row — call the
 | `POST /chore-instances/:id/mark-done` | kid     | ASSIGNED → SUBMITTED (required; the assigned kid)                                                                                                                                |
 | `POST /chore-instances/:id/confirm`   | parent  | SUBMITTED → CONFIRMED (required; no ledger)                                                                                                                                      |
 | `POST /reminders/dispatch`            | pg_cron | No JWT: `x-reminder-secret` must match `REMINDER_DISPATCH_SECRET` (404 if unset). Claims due reminders (service role) and pushes kids with open chores.                          |
+| `POST /timers/dispatch`               | pg_cron | No JWT: same secret and guard as `/reminders/dispatch`. Claims expired finish-timers (service role) and pushes each household's parents.                                         |
 
 `POST /chores/:id/instances` spawns a **paid** instance (→ OPEN) or, for a
 required template, an **ASSIGNED** instance to its kid with a `due_date` from
-`due_type`. The cron sweep flips ASSIGNED past `due_date` → MISSED.
+`due_type`. The `pg_cron` sweep (migration 0030) flips ASSIGNED past `due_date` → MISSED.
 
 Weekly pay gate (step 5, `backend/src/weekly-gates/`):
 

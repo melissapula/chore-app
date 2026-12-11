@@ -27,7 +27,8 @@ export interface KidRow {
  * auth identity (RLS is keyed on auth.uid()), but no email inbox — so this runs
  * with the SERVICE ROLE to admin-create the auth user and insert the chore.users
  * row that RLS would otherwise block (the kid isn't the caller). This is one of
- * the two sanctioned service-role paths (the other is the cron sweep).
+ * the sanctioned service-role paths (the others are the reminder and timer
+ * dispatches).
  */
 @Injectable()
 export class KidsService {
