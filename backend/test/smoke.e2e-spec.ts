@@ -120,6 +120,86 @@ describe('backend smoke (e2e)', () => {
         expect(inZone(due)).toBe(`${today} 23:59:59`);
     });
 
+    it('puts the pay week on the household calendar, not the server clock', async () => {
+        if (!parent) throw new Error('parent was not created');
+        // UTC+14 again: for most of the day its date is a day ahead of UTC, so
+        // on Sunday (UTC) it is already next Monday there.
+        const zone = 'Pacific/Kiritimati';
+        const { error: tzErr } = await adminClient()
+            .from('households')
+            .update({ timezone: zone })
+            .eq('id', parent.householdId);
+        if (tzErr) throw new Error(`timezone update: ${tzErr.message}`);
+
+        const username = `gate_${uniqueTag()}`;
+        const kid = await http()
+            .post('/kids')
+            .set('Authorization', asParent())
+            .send({ display_name: username, username, pin: '123456' })
+            .expect(201);
+        kidIds.push((kid.body as IdRow).id);
+
+        const res = await http()
+            .get('/weekly-gates')
+            .set('Authorization', asParent())
+            .expect(200);
+
+        const today = new Date().toLocaleDateString('sv-SE', {
+            timeZone: zone,
+        });
+        const local = new Date(`${today}T00:00:00Z`);
+        local.setUTCDate(local.getUTCDate() - ((local.getUTCDay() + 6) % 7));
+        const monday = local.toISOString().slice(0, 10);
+        const gates = res.body as { week_start: string }[];
+        expect(gates.length).toBeGreaterThan(0);
+        expect(gates.every((g) => g.week_start === monday)).toBe(true);
+
+        // Earnings at 00:30 on two Kiritimati Mondays, which are still Sunday
+        // in UTC. The first opens the week of Nov 2; the second opens the next
+        // week. A UTC week would count the second and miss the first.
+        const kidId = (kid.body as IdRow).id;
+        const { error: ledErr } = await adminClient()
+            .from('ledger_entries')
+            .insert([
+                {
+                    household_id: parent.householdId,
+                    kid_id: kidId,
+                    delta_cents: 100,
+                    reason: 'chore_approved',
+                    created_at: '2026-11-01T10:30:00Z',
+                },
+                {
+                    household_id: parent.householdId,
+                    kid_id: kidId,
+                    delta_cents: 7,
+                    reason: 'chore_approved',
+                    created_at: '2026-11-08T10:30:00Z',
+                },
+            ]);
+        if (ledErr) throw new Error(`ledger insert: ${ledErr.message}`);
+
+        const past = await http()
+            .get('/weekly-gates?week=2026-11-04')
+            .set('Authorization', asParent())
+            .expect(200);
+        const mine = (
+            past.body as {
+                kid_id: string;
+                week_start: string;
+                earned_cents: number;
+            }[]
+        ).find((g) => g.kid_id === kidId);
+        expect(mine?.week_start).toBe('2026-11-02');
+        expect(mine?.earned_cents).toBe(100);
+    });
+
+    it('rejects a malformed week', async () => {
+        await http()
+            .get('/weekly-gates?week=next-tuesday')
+            .set('Authorization', asParent())
+            .expect(400);
+    });
+
     it('strips unknown fields from a create payload', async () => {
         // Without the global ValidationPipe's whitelist, PostgREST would reject
         // the unknown column and this would be a 400.

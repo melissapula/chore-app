@@ -95,7 +95,7 @@ Two categories of chore now exist, set by `chore_type`:
 
 No claim timer, no 24h/2h race — just a **due date** (`end_of_day` or `end_of_week`) and a status. The due date is 23:59:59.999 in the household's time zone (`households.timezone`) on the due day — the same instant whether the chore spawns on its schedule or a parent spawns it by hand (`required_due_date()`, migration 0027).
 
-**The pay gate.** A required chore can have `gates_pay = true`. At the end of each week, the app checks: did this kid complete all their pay-gating required chores?
+**The pay gate.** A required chore can have `gates_pay = true`. At the end of each week, the app checks: did this kid complete all their pay-gating required chores? A pay week runs Monday 00:00 to the next Monday 00:00 in the household's time zone (`pay_week()`, migration 0028), so the server's own clock never decides which week a chore or an earning falls in.
 
 - If **yes** → the week's earned money releases normally.
 - If **no** → the app **notifies you (the parent) to decide** for that kid's week. You see "Emma earned $18 this week, but 2 required chores are undone" and choose: release the money, hold it until they finish, or release part. (Your chosen behavior — parent decides, nothing is automatically forfeited.)

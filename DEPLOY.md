@@ -66,7 +66,6 @@ The **same env vars** apply to either backend host below:
 | Variable                    | Value                                                        |
 | --------------------------- | ------------------------------------------------------------ |
 | `NODE_ENV`                  | `production`                                                  |
-| `TZ`                        | your family's time zone, e.g. `America/Chicago` — hosts default to UTC, which makes pay weeks start and end hours early |
 | `SUPABASE_URL`              | your Supabase project URL                                     |
 | `SUPABASE_ANON_KEY`         | your anon key                                                 |
 | `SUPABASE_SERVICE_ROLE_KEY` | your service-role key (secret)                                |
