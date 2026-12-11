@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
-import { SchedulerRegistry } from '@nestjs/schedule';
 import { Test } from '@nestjs/testing';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import type { App } from 'supertest/types';
@@ -70,13 +69,6 @@ export async function bootApp(): Promise<INestApplication<App>> {
     });
     configureApp(app);
     await app.init();
-
-    // The per-minute timer sweep registers its cron job during init(); stop it
-    // so it can't race the specs.
-    const scheduler = app.get(SchedulerRegistry);
-    for (const name of [...scheduler.getCronJobs().keys()]) {
-        scheduler.deleteCronJob(name);
-    }
     return app;
 }
 

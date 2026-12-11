@@ -8,7 +8,7 @@ The app is three pieces. One is already live:
 | Piece                | Where it runs                        | Status                          |
 | -------------------- | ------------------------------------ | ------------------------------- |
 | **Database + Auth**  | Supabase (`chore-app` project)       | ✅ already live (migrations applied, `chore` schema exposed) |
-| **Backend API + cron** | **Render (free)** for testing, or **Railway** (always-on) for real | set up in Part A |
+| **Backend API**      | **Render (free)** for testing, or **Railway** (always-on) for real | set up in Part A |
 | **Frontend PWA**     | **Vercel** (free tier)               | set up in Part B                |
 
 ## Pick your path first
@@ -19,24 +19,22 @@ There are two ways to host the backend, and you can start free:
   with your family. The backend **sleeps when idle and wakes on the first tap**
   (~30–50s cold start, then snappy for the rest of the session). Everything in the
   core loop works: adding kids, the claim race, start/submit/approve, XP, levels,
-  quests, guild. The only thing that doesn't run reliably is the **per-minute timer
-  sweep** — see the box below; it's background hygiene, not the core loop.
-- **🚀 Always-on path — Railway (~$5/mo).** For when the app is solid and you want
-  the timer sweep running 24/7. Same steps, different host.
+  quests, guild, and the per-minute timer sweep (see the box below).
+- **🚀 Always-on path — Railway (~$5/mo).** For when you want no cold start on the
+  first tap. Same steps, different host.
 
-> **What the always-on timer sweep actually does** (`@Cron(EVERY_MINUTE)`), and what
-> you lose on the free/testing path when it doesn't run:
+> **The per-minute timer sweep runs in the database** (`pg_cron`, migration 0030),
+> so it works on either path, even while the backend sleeps:
 >
-> 1. **Abandoned claim → back to OPEN** (a kid claimed but never started). Without
->    it a claim can get stuck — but the parent has a manual **Release** button to
->    free it.
-> 2. **Finish-timer expired → ping the parent** (a notification only, no state change).
-> 3. **Overdue required chore → MISSED** (feeds the weekly pay gate). Without it,
->    overdue required chores don't auto-mark missed.
+> 1. **Abandoned claim → back to OPEN** (a kid claimed but never started).
+> 2. **Overdue required chore → MISSED** (shown on the dashboards).
+> 3. **Finish-timer expired → push to the parents** (a notification only, no state
+>    change). The database asks the backend to send it, which wakes a sleeping
+>    backend. This needs the same setup as reminders (see "Turn on chore
+>    reminders"); until then the first two still run, but no push goes out.
 >
-> None of these break the core experience, so the free path is fine for testing.
 > The **"chore already taken → show a message + refresh"** behavior is *not* part of
-> the sweep — it's an atomic claim check that always works, on either path.
+> the sweep — it's an atomic claim check that always works.
 
 You'll deploy the **backend first** (to get its URL), then the **frontend**
 (pointing at that URL), then do one small **wire-up + redeploy** so CORS and
@@ -111,8 +109,8 @@ becomes your `API_BASE` in Part B.
 
    > On Free, the service **sleeps after ~15 min idle** and cold-starts (~30–50s)
    > on the next request — so the first tap of a family session is slow, then it's
-   > fast. The per-minute timer sweep won't run while asleep; that's the expected
-   > trade for $0 (see the sweep box at the top). When you're ready for always-on,
+   > fast. That's the expected trade for $0; the timer sweep runs in the database
+   > either way (see the sweep box at the top). When you want no cold start,
    > either bump this service to Render's paid **Starter** plan or switch to A2.
 
 ### A2 — Railway always-on (🚀 for real, ~$5/mo)
@@ -242,7 +240,9 @@ Parents set reminders on `/reminders`. Every minute `pg_cron` checks inside the
 database whether one is due, and only then calls the backend's
 `POST /reminders/dispatch` (which also wakes a sleeping Render backend). That call
 needs the backend's URL and a shared secret, stored in **Supabase Vault**. Until
-both are set, reminders save but never send.
+both are set, reminders save but never send. The same setup also turns on the
+"Timer expired" push to parents (migration 0030 calls `POST /timers/dispatch` with
+the same secret), so there's nothing extra to do for it.
 
 1. **Apply migration 0026** (`npx supabase@2 db push`). It turns on the `pg_net`
    extension and schedules the `chore-reminder-dispatch` job.
@@ -281,17 +281,11 @@ both are set, reminders save but never send.
 
 ## When you're ready to go always-on
 
-Two options once testing is done and you want the timer sweep running for real:
-
-1. **Upgrade the host** — bump Render Free → Starter, or switch to Railway (Part A2).
-   Zero code change; the in-app `@Cron(EVERY_MINUTE)` sweep just starts running 24/7.
-2. **Move the sweep into Postgres with `pg_cron`** (the cleaner long-term fix — then
-   you *never* need an always-on Node server, even in production). Supabase supports
-   the `pg_cron` extension: port the three sweep queries from
-   `backend/src/timers/timers.service.ts` into a SQL function and schedule it
-   `EVERY_MINUTE`. The backend can then live on a free sleep-when-idle host forever,
-   because the database wakes itself to run the cleanup. This is a small, self-contained
-   task — worth doing before the Google Play (Capacitor) wrap, not before family testing.
+The timer sweep, recurring spawns and reminders all run in Postgres with `pg_cron`,
+so nothing needs an always-on Node server. The backend can stay on a free
+sleep-when-idle host; the only cost is the ~30–50s cold start on the first tap.
+To remove that, bump Render Free → Starter, or switch to Railway (Part A2). Zero
+code change either way.
 
 ---
 
@@ -321,5 +315,10 @@ Both hosts redeploy automatically on every push to the deploy branch:
   that the reminder's time hasn't passed by more than 30 minutes (it's then
   skipped for the day).
 - **Timers never auto-resolve** (stuck claims, overdue chores not going MISSED) →
-  the per-minute sweep isn't running: expected on Render Free. Use the parent
-  **Release** button meanwhile, or go always-on / `pg_cron`.
+  check the `pg_cron` sweep in the SQL Editor:
+  `select status, return_message, start_time from cron.job_run_details where jobid = (select jobid from cron.job where jobname = 'chore-timer-sweep') order by start_time desc limit 5;`
+  No rows means migration 0030 isn't applied.
+- **No "Timer expired" push** → same checks as reminders ("Turn on chore
+  reminders" step 6): `net._http_response` should show a `200` for the
+  `/timers/dispatch` call. An expiry more than 24 hours old is deliberately
+  not pushed.

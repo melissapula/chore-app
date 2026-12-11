@@ -21,7 +21,7 @@ stores later.
 ## Repo layout
 
 ```
-backend/              NestJS API + cron timer sweep
+backend/              NestJS API
 frontend/             Nuxt PWA
 supabase/migrations/  Postgres schema + RLS policies (run in order)
 ```

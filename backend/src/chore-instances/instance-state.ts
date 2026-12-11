@@ -20,7 +20,7 @@ export const RELEASABLE_STATES: PaidStateValue[] = [
 
 /**
  * Required-chore flow (SPEC §3a): ASSIGNED → SUBMITTED → CONFIRMED, or → MISSED
- * at the due date (the cron sweep flips ASSIGNED past due_date to MISSED).
+ * at the due date (the pg_cron sweep flips ASSIGNED past due_date to MISSED).
  * SUBMITTED is shared with the paid flow but reached differently (no timers,
  * keyed on assigned_to instead of claimed_by).
  */

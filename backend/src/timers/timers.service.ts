@@ -1,18 +1,34 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { Cron, CronExpression } from '@nestjs/schedule';
 import { SupabaseService } from '../supabase/supabase.service';
 import { PushService } from '../push/push.service';
+import { DbResult } from '../db-types';
+
+const TIMER_EXPIRED_TITLE = 'Timer expired ⏰';
+const TIMER_EXPIRED_URL = '/chores';
+const UNNAMED_CHORE = 'A chore';
+
+/** One row of claim_overdue_finish_timers() (migration 0030). */
+interface ClaimedTimer {
+    instance_id: string;
+    household_id: string;
+    title: string | null;
+}
+
+export interface DispatchResult {
+    notified: number;
+}
 
 /**
- * Server-authoritative timer sweep (SPEC §4).
+ * Finish-timer notifications (SPEC §4).
  *
- * Timers are STORED DEADLINES, not client counters. Once per minute this job
- * compares those deadlines to now() and advances state. A closed app or a
- * swapped phone cannot cheat expiry, because the backend — not the client —
- * decides when a deadline has passed.
- *
- * Runs with the service role (bypasses RLS) because it acts across all
- * households as a trusted system actor.
+ * Timers are STORED DEADLINES. The per-minute sweep that compares them to
+ * now() runs inside the database, in pg_cron (migration 0030), so it keeps
+ * running while this backend sleeps. The one step the database can't do is
+ * the web push, which must be signed with the VAPID key only the backend
+ * holds: when a finish-timer runs out, pg_cron pings POST /timers/dispatch and
+ * this claims the expired timers in one atomic UPDATE (so overlapping pings
+ * can't double-send) and tells each household's parents. No state change:
+ * the parent decides what to do.
  */
 @Injectable()
 export class TimersService {
@@ -23,76 +39,28 @@ export class TimersService {
         private readonly push: PushService,
     ) {}
 
-    @Cron(CronExpression.EVERY_MINUTE)
-    async sweep(): Promise<void> {
-        const nowIso = new Date().toISOString();
-        const db = this.supabase.serviceClient();
+    async dispatch(): Promise<DispatchResult> {
+        const { data, error } = (await this.supabase
+            .serviceClient()
+            .rpc('claim_overdue_finish_timers')) as DbResult<ClaimedTimer[]>;
+        if (error)
+            throw new Error(`claim_overdue_finish_timers: ${error.message}`);
 
-        // 1. Expired start-timers: a CLAIMED paid chore nobody started → back to OPEN.
-        const { data: released, error: releaseErr } = await db
-            .from('chore_instances')
-            .update({
-                state: 'OPEN',
-                claimed_by: null,
-                claimed_at: null,
-                start_deadline: null,
-            })
-            .eq('state', 'CLAIMED')
-            .lt('start_deadline', nowIso)
-            .select('id');
-        if (releaseErr)
-            this.logger.error(`release sweep: ${releaseErr.message}`);
-        else if (released?.length)
+        const claimed = data ?? [];
+        await Promise.all(
+            claimed.map((t) =>
+                this.push.notifyHouseholdParents(t.household_id, {
+                    title: TIMER_EXPIRED_TITLE,
+                    body: `${t.title ?? UNNAMED_CHORE} ran out of time — decide what to do.`,
+                    url: TIMER_EXPIRED_URL,
+                }),
+            ),
+        );
+        if (claimed.length) {
             this.logger.log(
-                `Released ${released.length} expired claim(s) → OPEN`,
+                `${claimed.length} finish-timer(s) expired — notified parents`,
             );
-
-        // 2. Expired finish-timers: IN_PROGRESS past its deadline. Per SPEC we do NOT
-        //    auto-resolve — the parent decides (extend / release / approve). Notify
-        //    exactly once: stamp finish_notified_at in the SAME update that selects
-        //    the not-yet-notified rows, so it's idempotent and downtime-safe (a
-        //    long restart can't leave a crossed deadline un-notified forever).
-        const { data: overdue, error: overdueErr } = (await db
-            .from('chore_instances')
-            .update({ finish_notified_at: nowIso })
-            .eq('state', 'IN_PROGRESS')
-            .lt('finish_deadline', nowIso)
-            .is('finish_notified_at', null)
-            .select('id, household_id, chores(title)')) as {
-            data:
-                | {
-                      id: string;
-                      household_id: string;
-                      chores: { title: string } | null;
-                  }[]
-                | null;
-            error: { message: string } | null;
-        };
-        if (overdueErr)
-            this.logger.error(`overdue sweep: ${overdueErr.message}`);
-        else if (overdue?.length) {
-            this.logger.warn(
-                `${overdue.length} finish-timer(s) expired — notifying parents`,
-            );
-            for (const inst of overdue) {
-                void this.push.notifyHouseholdParents(inst.household_id, {
-                    title: 'Timer expired ⏰',
-                    body: `${inst.chores?.title ?? 'A chore'} ran out of time — decide what to do.`,
-                    url: '/chores',
-                });
-            }
         }
-
-        // 3. Required chores past their due date with no completion → MISSED
-        //    (counts against the weekly pay gate, SPEC §3a).
-        const { data: missed, error: missedErr } = await db
-            .from('chore_instances')
-            .update({ state: 'MISSED' })
-            .eq('state', 'ASSIGNED')
-            .lt('due_date', nowIso)
-            .select('id');
-        if (missedErr) this.logger.error(`missed sweep: ${missedErr.message}`);
-        else if (missed?.length)
-            this.logger.log(`Marked ${missed.length} required chore(s) MISSED`);
+        return { notified: claimed.length };
     }
 }

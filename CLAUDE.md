@@ -56,9 +56,9 @@ Consequences to remember:
 
 - **RLS is the security boundary, not the API.** Every table carries `household_id`
   and is protected by policies. The backend uses the user's JWT so RLS applies;
-  only trusted server jobs (the cron sweep) use the service role.
+  only trusted server jobs (the reminder and timer dispatches) use the service role.
 - **Timers = stored deadlines.** Write `start_deadline` / `finish_deadline` /
-  `due_date` at transition time. The cron sweep compares them to `now()`. Never
+  `due_date` at transition time. The `pg_cron` sweep (0030) compares them to `now()`. Never
   trust a client-reported elapsed time.
 - **Money lives in the ledger.** To change a balance, append a `ledger_entries`
   row. The weekly gate governs _payout release_, not whether money was earned.
@@ -140,12 +140,11 @@ Against the live project the frontend also needs `NUXT_PUBLIC_TURNSTILE_SITE_KEY
 ## How to deploy
 
 See **`DEPLOY.md`** — the click-by-click for going live. Backend has two paths:
-**Render free tier** (sleeps when idle — fine for family testing; the per-minute
-timer sweep just won't run reliably, which is background hygiene, not the core
-loop) or **Railway** always-on for real (`backend/railway.json` pins build/start).
+**Render free tier** (sleeps when idle — fine, since the timer sweep, recurring
+spawns and reminders all run in Supabase **`pg_cron`**; the cost is a cold start)
+or **Railway** always-on (`backend/railway.json` pins build/start).
 Frontend → **Vercel** (free); Supabase already hosted. The one gotcha to remember:
 deploy the backend first for its URL, then set the frontend's `API_BASE` to it and
 the backend's `FRONTEND_ORIGIN` to the Vercel URL (the backend refuses to boot in
 prod without `NODE_ENV=production` + `FRONTEND_ORIGIN`), and add the Vercel URL to
-Supabase Auth → URL Configuration so email links redirect back. Long-term, moving
-the sweep to Supabase **`pg_cron`** removes the always-on requirement entirely.
+Supabase Auth → URL Configuration so email links redirect back.

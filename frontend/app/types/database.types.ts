@@ -827,6 +827,14 @@ export type Database = {
                     isSetofReturn: false;
                 };
             };
+            claim_overdue_finish_timers: {
+                Args: { p_now?: string };
+                Returns: {
+                    household_id: string;
+                    instance_id: string;
+                    title: string;
+                }[];
+            };
             join_household: {
                 Args: {
                     avatar_emoji?: string;
@@ -884,6 +892,7 @@ export type Database = {
                 Args: { p_now?: string };
                 Returns: number;
             };
+            ping_timer_dispatch: { Args: { p_now?: string }; Returns: number };
             redeem_quest: {
                 Args: { p_quest_id: string };
                 Returns: {
@@ -1015,6 +1024,13 @@ export type Database = {
                     isOneToOne: true;
                     isSetofReturn: false;
                 };
+            };
+            sweep_timers: {
+                Args: { p_now?: string };
+                Returns: {
+                    missed: number;
+                    released: number;
+                }[];
             };
         };
         Enums: {
