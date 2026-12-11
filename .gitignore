@@ -35,3 +35,7 @@ coverage/
 
 # Playwright MCP browser logs
 .playwright-mcp/
+
+# Claude Code (personal, not shared)
+.claude/settings.local.json
+CLAUDE.local.md
