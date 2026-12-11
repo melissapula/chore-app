@@ -194,6 +194,8 @@ export class KidsService {
     /**
      * Delete a kid (parent). Removing the Auth user cascades: auth.users →
      * chore.users (FK on delete cascade) → their ledger, quests, notes, etc.
+     * A trigger (migration 0029) also deletes their required chores, which
+     * can't exist without an assigned kid.
      * Irreversible — the frontend confirms first.
      */
     async remove(parent: AuthUser, kidId: string): Promise<{ ok: true }> {
