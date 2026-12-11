@@ -19,9 +19,13 @@ required `ASSIGNED → SUBMITTED → CONFIRMED`, or `→ MISSED` at the due date
 
 ## UI
 
-Use the `@mfp-design-system` Lit components (`<mfp-button>`, `<mfp-input>`, ...), registered in
-`app/plugins/design-system.client.ts` with the `mfp-` prefix marked as custom elements. Restyle by
-overriding semantic tokens in `app/assets/css/theme-playful.css`; don't hard-code colors.
+Use the `@mfp-design-system` Lit components (`<mfp-button>`, `<mfp-input>`, ...), installed via
+the `all` meta-package and registered client-side in `frontend/app/plugins/design-system.client.ts`.
+Nuxt knows the `mfp-` prefix through `vue.compilerOptions.isCustomElement` in `nuxt.config`.
+Theming is CSS variables: base tokens (`@mfp-design-system/tokens/css`) load first, then
+`frontend/app/assets/css/theme-playful.css` (grape-purple brand, candy-bright status colors, chunky
+rounded shapes, Nunito). Restyle by overriding semantic tokens there; don't hard-code colors. The
+theme could later move into the design system as `themes/playful.css`.
 
 ## Supabase: own project, `chore` schema
 
@@ -104,7 +108,7 @@ Consequences to remember:
 
 ## How to run and test
 
-Checks (run from each package; a Stop hook in `.claude/` runs these on changed files):
+Checks (run from each package):
 
 - Backend: `cd backend && npm run lint && npx tsc --noEmit -p tsconfig.json && npm test`
 - Frontend: `cd frontend && npm run lint && npm run typecheck && npm test`

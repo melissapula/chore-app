@@ -4,6 +4,31 @@
 > `SPEC.md` is still the source of truth. This is the step-by-step build record and the
 > endpoint tables as they stood then; check the code for current state.
 
+## Stack
+
+| Layer                      | Choice                                                                         |
+| -------------------------- | ------------------------------------------------------------------------------ |
+| Database / Auth / Realtime | **Supabase** (Postgres + RLS + Realtime + Auth)                                |
+| Backend API + jobs         | **NestJS** (`backend/`)                                                        |
+| Frontend                   | **Nuxt** installable **PWA** (`frontend/`)                                     |
+| UI components              | **`@mfp-design-system/*`** (Missa's Lit web-component design system, from npm) |
+| Native wrapper (later)     | Capacitor                                                                      |
+
+## Repo layout
+
+```
+chore-app/
+├── SPEC.md                     # design contract — source of truth
+├── CLAUDE.md                   # agent working rules
+├── DEPLOY.md                   # going-live click-by-click
+├── docs/BUILD-LOG.md           # this file
+├── backend/                    # NestJS API + cron timer sweep
+├── frontend/                   # Nuxt PWA
+└── supabase/
+    ├── migrations/             # schema + RLS (run in order)
+    └── tests/                  # pgTAP SQL/RLS tests
+```
+
 ## Build order (from SPEC §8)
 
 - [x] **1. Multi-tenant spine.** households + users + auth + RLS.
