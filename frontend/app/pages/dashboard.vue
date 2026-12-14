@@ -415,6 +415,11 @@ onMounted(async () => {
     text-align: center;
 }
 .kid-link {
+    /* At least 44px tall to tap. */
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 0.5rem;
     font-size: 0.9rem;
     font-weight: 700;
     color: var(--color-brand-primary, #6c4ce0);

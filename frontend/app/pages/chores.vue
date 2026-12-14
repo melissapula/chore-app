@@ -1391,15 +1391,21 @@ form {
     font: inherit;
     color: var(--color-text-default);
 }
+/* The whole row is the tap target, at least 44px tall. */
 .check-field {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     gap: 0.5rem;
+    min-height: 44px;
     font-size: 0.9rem;
     line-height: 1.3;
+    cursor: pointer;
 }
 .check-field input {
-    margin-top: 0.15rem;
+    margin: 0;
+    width: 1.25rem;
+    height: 1.25rem;
+    flex-shrink: 0;
 }
 .chosen {
     display: flex;
