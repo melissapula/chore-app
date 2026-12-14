@@ -134,7 +134,7 @@ Every table below carries a `household_id` for tenant isolation (enforced via Su
 | column                    | type        | notes                                                                               |
 | ------------------------- | ----------- | ----------------------------------------------------------------------------------- |
 | id                        | uuid pk     |                                                                                     |
-| name                      | text        | "The Freundschuh-Pula Family"                                                       |
+| name                      | text        | "The Rivera Family"                                                                 |
 | default_start_timer_mins  | int         | default 1440 (24h)                                                                  |
 | default_finish_timer_mins | int         | default 120 (2h)                                                                    |
 | timezone                  | text        | IANA zone, default `America/Chicago`; recurring chores spawn on its local date (§3) |

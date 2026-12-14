@@ -291,7 +291,7 @@ onMounted(async () => {
                 <mfp-input
                     label="Household name"
                     name="household"
-                    placeholder="The Freundschuh-Pulas"
+                    placeholder="The Rivera Family"
                     @input="
                         formHousehold = ($event.target as HTMLInputElement)
                             .value
@@ -300,7 +300,7 @@ onMounted(async () => {
                 <mfp-input
                     label="Your name"
                     name="displayName"
-                    placeholder="Missa"
+                    placeholder="Sam"
                     @input="
                         formDisplayName = ($event.target as HTMLInputElement)
                             .value
