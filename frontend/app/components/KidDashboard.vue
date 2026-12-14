@@ -1046,7 +1046,11 @@ onUnmounted(() => {
     color: var(--color-brand-primary, #6c4ce0);
     text-decoration: none;
     background: #fff;
-    padding: 0.3rem 0.6rem;
+    /* At least 44px tall to tap. */
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 0.9rem;
     border-radius: 999px;
 }
 .lvl-row {
