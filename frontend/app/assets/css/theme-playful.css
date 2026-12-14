@@ -118,3 +118,21 @@ mfp-button {
     padding: 0 0.2rem;
     margin-left: -0.2rem;
 }
+
+/*
+ * Text for screen readers only: hidden on screen, still in the accessibility
+ * tree. Use it inside an <mfp-button> to give it a fuller name ("Approve Make
+ * your bed for Sam"): mfp-button doesn't forward aria-label to its inner
+ * <button>, but slotted text counts toward that button's name.
+ */
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}

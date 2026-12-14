@@ -1190,9 +1190,14 @@ onUnmounted(() => {
                             >
                                 for {{ kidName(i.assigned_to) }}
                             </span>
-                            <span v-else class="xp"
-                                >{{ i.value_cents_snapshot }} XP</span
-                            >
+                            <template v-else>
+                                <span class="xp"
+                                    >{{ i.value_cents_snapshot }} XP</span
+                                >
+                                <span v-if="i.claimed_by" class="req-sub">
+                                    · {{ kidName(i.claimed_by) }}
+                                </span>
+                            </template>
                         </span>
                         <span class="actions">
                             <span class="badge" :class="`s-${i.state}`">
@@ -1209,7 +1214,13 @@ onUnmounted(() => {
                                     :disabled="busyId === i.id"
                                     @click="act(i.id, 'approve')"
                                 >
-                                    Approve
+                                    Approve<span
+                                        v-if="i.claimed_by"
+                                        class="visually-hidden"
+                                    >
+                                        {{ i.chores?.title || 'chore' }} for
+                                        {{ kidName(i.claimed_by) }}</span
+                                    >
                                 </mfp-button>
                                 <mfp-button
                                     v-if="
@@ -1238,7 +1249,13 @@ onUnmounted(() => {
                                 :disabled="busyId === i.id"
                                 @click="act(i.id, 'confirm')"
                             >
-                                Confirm
+                                Confirm<span
+                                    v-if="i.assigned_to"
+                                    class="visually-hidden"
+                                >
+                                    {{ i.chores?.title || 'chore' }} for
+                                    {{ kidName(i.assigned_to) }}</span
+                                >
                             </mfp-button>
 
                             <button
