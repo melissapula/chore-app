@@ -564,6 +564,25 @@ async function removeInstance(id: string) {
 let channel: RealtimeChannel | null = null;
 
 onMounted(async () => {
+    const { data, error: err } = await supabase.auth.getUser();
+    if (err || !data.user) {
+        navigateTo('/login');
+        return;
+    }
+    const { data: me, error: meErr } = await supabase
+        .from('users')
+        .select('role')
+        .eq('id', data.user.id)
+        .maybeSingle();
+    if (meErr) {
+        // Don't bounce a real parent to /dashboard on a transient error.
+        error.value = meErr.message;
+        return;
+    }
+    if ((me as { role?: string } | null)?.role !== 'parent') {
+        navigateTo('/dashboard');
+        return;
+    }
     await Promise.all([loadAll(), loadKids()]);
     // Live pool: reflect kids claiming / starting / submitting as it happens,
     // plus cron-driven changes. RLS scopes it to this household.
